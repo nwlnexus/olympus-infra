@@ -90,8 +90,7 @@ k3s_cleanup_orphan_traefik_crds: false
 # true writes `etcd-expose-metrics: true` as a marked block in config.yaml, so the
 # embedded etcd also serves /metrics on <node-ip>:2381 (k3s default: 127.0.0.1 only),
 # and installs an nftables table that lets only loopback, the pod network and the
-# cluster nodes reach that port. Off by default. The k3s role is push-only (never in
-# ansible-pull), and the task never restarts k3s: k3s reads the file at start, so
+# cluster nodes reach that port. Off by default. The k3s role is push-only, and the task never restarts k3s: k3s reads the file at start, so
 # restart one server at a time with scripts/k3s-health-gate.sh between servers.
 k3s_etcd_expose_metrics: false
 k3s_etcd_metrics_port: 2381

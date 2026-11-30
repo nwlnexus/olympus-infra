@@ -5,7 +5,7 @@
 #   A  bootstrap-user, baseline     ansible user + sudo, op token, SSH key, hardening,
 #                                   k8s node networking, sysctls, root LV
 #   B  tailscale                    tagged device from the OAuth client (no key expiry)
-#   C  iscsi, node-prereqs (onodes), atlas, ansible-pull
+#   C  iscsi, node-prereqs (onodes), atlas
 #
 # Hosts: agent_services (the two HW9 onodes), k3s_mac_agents (the Mac-mini arm64 VMs,
 # olympus-sdk#694; join with playbooks/push/join-k3s-agent.yml) and inference_server (the A9, group from
@@ -14,7 +14,7 @@
 #
 # Run from olympus-infra on ai-agent-host, `op` signed in as the owner, one phase at a
 # time, always --check --diff first. AP="uv tool run --from ansible-core ansible-playbook".
-# Always `-i inventory/olympus.yml` (ansible.cfg's inventory/ also loads pull inventories).
+# Always `-i inventory/olympus.yml`.
 #
 # Phase A, first run (no ansible user yet: connect as the owner):
 #   $AP -i inventory/olympus.yml playbooks/push/bootstrap-host.yml \
@@ -27,8 +27,8 @@
 #   $AP -i inventory/olympus.yml playbooks/push/bootstrap-host.yml --limit <hosts> --tags tailscale
 # Phase C:
 #   $AP ... --limit onode-0636e4,onode-062caa --tags iscsi,node-prereqs
-#   $AP ... --limit <hosts> --tags atlas,ansible-pull -e ansible_pull_timer_state=stopped
-#   (watch one pull per host, then rerun --tags ansible-pull to arm the timer)
+#   $AP ... --limit <hosts> --tags atlas
+# After phase C the host is managed by atlas converge; there is no pull step.
 #
 # Every phase first asserts that the host's hostname is its inventory name.
 
@@ -88,32 +88,10 @@
       tags: [always]
 
   tasks:
-    # ── A: ansible user, op token, Hermes flag ─────────────────────────────────
+    # ── A: ansible user, op token ──────────────────────────────────────────────
     - name: Bootstrap the ansible user
       ansible.builtin.import_role:
         name: bootstrap-user
-      tags: [bootstrap-user]
-
-    - name: Look for a Hermes token
-      ansible.builtin.stat:
-        path: /etc/olympus/hermes-token
-      register: _bootstrap_hermes_token
-      tags: [bootstrap-user]
-
-    # The pull playbook fails unless one of the two files exists. Until the owner
-    # issues a Hermes token (TOFU), mark Hermes as disabled; remove the flag when the
-    # token is placed.
-    - name: Mark Hermes disabled until a token is issued
-      ansible.builtin.copy:
-        dest: /etc/olympus/hermes-disabled
-        content: "Hermes token not issued yet (bootstrap-host.yml). Remove when /etc/olympus/hermes-token is placed.\n"
-        owner: root
-        group: ansible
-        mode: "0640"
-        force: false
-      when:
-        - not _bootstrap_hermes_token.stat.exists
-        - hermes_token_op_item | default('') == ''
       tags: [bootstrap-user]
 
     - name: Baseline (op CLI, SSH key, hardening, networking, sysctls, root LV)
@@ -198,7 +176,7 @@
       when: node_prereqs_state is defined
       tags: [node-prereqs]
 
-    # ── C: atlas, ansible-pull ─────────────────────────────────────────────────
+    # ── C: atlas ───────────────────────────────────────────────────────────────
     - name: Atlas
       ansible.builtin.include_role:
         name: atlas
@@ -206,10 +184,3 @@
           tags: [atlas]
       when: atlas_state is defined
       tags: [atlas]
-
-    - name: ansible-pull (timer; pass -e ansible_pull_timer_state=stopped for the first run)
-      ansible.builtin.include_role:
-        name: ansible-pull
-        apply:
-          tags: [ansible-pull]
-      tags: [ansible-pull]

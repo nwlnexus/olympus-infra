@@ -1,8 +1,7 @@
 ---
 # Renders roles/ddclient/templates/ddclient.conf.j2 for data-hub (macOS, Homebrew service)
 # and for a Linux onode, and asserts the names, address sources and daemon mode each gets.
-# Also checks that data-hub's pull no longer excludes the role and that the role reads the
-# Homebrew 4.x config path. Runs on the controller; no host or token needed (the password is
+# Also checks that the role reads the Homebrew 4.x config path. Runs on the controller; no host or token needed (the password is
 # a placeholder).
 #
 #   ansible-playbook -i tests/ddclient/inventory.yml tests/ddclient/render.yml
@@ -65,11 +64,9 @@
         fail_msg: "{{ _linux_conf }}"
         quiet: true
 
-    - name: data-hub's pull runs the role, and the role reads the Homebrew 4.x config path
+    - name: The role reads the Homebrew 4.x config path
       ansible.builtin.assert:
         that:
-          - "'ddclient' not in _data_hub_vars.pull_excluded_roles"
-          - "'tailscale' in _data_hub_vars.pull_excluded_roles"
           - _data_hub_vars.ddclient_state | default(ddclient_state) == 'present'
           - _main_tasks is search("ddclient_brew_prefix ~ '/etc/ddclient/ddclient.conf'")
           - ddclient_brew_prefix == '/opt/homebrew'

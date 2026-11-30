@@ -16,7 +16,7 @@
 #   - 1Password Connect on naraka-01 will be unavailable during transition
 #     (onodes already run their own 1PW Connect — no secret gap)
 #
-# Run from olympus-sdk root (push mode, NOT ansible-pull):
+# Run from olympus-sdk root (push mode):
 #   source .envrc
 #   ANSIBLE_CONFIG=infra/management-hub-push.cfg \
 #     ansible-playbook \

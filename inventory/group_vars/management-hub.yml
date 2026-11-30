@@ -1,5 +1,6 @@
 ---
-# naraka-01 vars for ansible-pull (inventory/management-hub.yml).
+# naraka-01 vars. No inventory defines the `management-hub` group any more (the pull inventory
+# was removed with ansible-pull, olympus-sdk#344), so this file is not loaded by any run.
 # The single-node management-hub cluster is retired: naraka-01 is now a k3s
 # AGENT in the olympus cluster. Cluster-scoped roles (eso-bootstrap,
 # qnap-csi-bootstrap, cloudflared-k8s) run only on the olympus
@@ -30,15 +31,14 @@ tailscale_hostname: naraka-01
 # systemd-resolved adds the tailnet search domain, kubelet copies it into every
 # pod's resolv.conf, and musl (alpine) pods fail external lookups with EAI_AGAIN:
 # "github.com.<tailnet>" gets SERVFAIL from the CoreDNS tailnet forward
-# (olympus-sdk#622). ansible-pull skips the tailscale tag here, so apply on the
+# (olympus-sdk#622). Apply on the
 # node with `sudo tailscale set --accept-dns=false`.
 tailscale_accept_dns: false
 
 # Cloudflared (binary only; tunnel + Deployment run in k3s via GitOps)
 cloudflared_state: present
 
-# k3s agent, not a server: keeps every `k3s_primary`-gated role in
-# playbooks/pull/olympus.yml off this node.
+# k3s agent, not a server: keeps every `k3s_primary`-gated role off this node.
 k3s_primary: false
 
 # Unifi DNS policy (media.nwlnexus.io → management-hub LAN IP) must be configured
@@ -47,19 +47,6 @@ k3s_primary: false
 
 # ddclient — no extra public records needed; Plex external URL is via Tailscale Funnel
 ddclient_state: present
-
-# --- ansible-pull (pull-mode self-management) ---
-ansible_pull_state: present
-ansible_pull_inventory: inventory/management-hub.yml
-ansible_pull_playbook: playbooks/pull/olympus.yml
-# Kept out of the hourly run until fixed or pinned:
-#   common      — fails (package `nc`, missing handler); see group_vars/compute_hub.yml
-#   tailscale   — would run `tailscale set --advertise-exit-node=false --ssh=false`,
-#                 dropping this node's exit-node routes and Tailscale SSH
-#   cloudflared — Linux path calls Homebrew, which is not installed here
-ansible_pull_skip_tags: common,tailscale,cloudflared
-ansible_pull_interval: "1h"
-ansible_pull_interval_seconds: 3600
 
 # iSCSI host prereqs — Trident CSI driver manages login/CHAP; Ansible sets initiator name only
 iscsi_state: present

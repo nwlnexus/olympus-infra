@@ -2,7 +2,7 @@
 # Imported from main.yml (see the gate there).
 
 # Converge handover (olympus-sdk#341). converge_managed_roles (host_vars, default []) names the
-# atlas converge roles that manage this host instead of ansible-pull; each name skips exactly
+# atlas converge roles that manage this host instead of baseline; each name skips exactly
 # the baseline tasks that role replaces, nothing else:
 #   sshd                -> ssh.yml (hardening drop-in, sshd -t/-T checks); ssh-access.yml stays
 #   ansible-ssh-key     -> the key tasks of ssh-access.yml (1Password read + authorized_key,
@@ -10,13 +10,13 @@
 #   unattended-upgrades -> unattended.yml
 #   fail2ban            -> fail2ban.yml
 #   timesync            -> timesync.yml
-#   base-packages       -> the logrotate package task in logrotate.yml (its pull-log rule and the
-#                          cloud-init-base duplicate fix stay)
+#   base-packages       -> the logrotate package task in logrotate.yml (the cloud-init-base
+#                          duplicate fix stays)
 #   firewall            -> firewall.yml (including its "ufw disable" when the firewall is off)
-#   iscsi               -> nothing in baseline: playbooks/pull/olympus.yml skips the whole iscsi role
+#   iscsi               -> nothing in baseline: atlas converge manages the iscsi role's work
 #                          (linux_csi_node.yml on the k3s nodes; olympus-sdk#345)
-#   ddclient            -> nothing in baseline: playbooks/pull/olympus.yml skips the whole ddclient
-#                          role (/etc/ddclient.conf, the package and the service; olympus-sdk#1155).
+#   ddclient            -> nothing in baseline: atlas converge manages the ddclient role's work
+#                          (/etc/ddclient.conf, the package and the service; olympus-sdk#1155).
 #                          Its 1Password token cache (op-cache) stays until removed by hand
 #   base-sysctl, motd, ansible-account -> nothing (no baseline counterpart: base-sysctl pins
 #                          kernel.*/fs.* keys in its own files, baseline_sysctls writes
@@ -98,7 +98,7 @@
   when: "'timesync' not in _baseline_converge"
   tags: [baseline, baseline-timesync]
 
-- name: baseline — logrotate for ansible-pull
+- name: baseline — logrotate
   ansible.builtin.include_tasks: logrotate.yml
   tags: [baseline, baseline-logrotate]
 

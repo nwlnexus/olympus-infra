@@ -63,7 +63,7 @@ litellm_request_timeout: 600
 
 # ── Secrets ───────────────────────────────────────────────────────────────────
 # Read on the host with `op read`, authenticated by the 1Password service-account
-# token that ansible-pull already uses (/etc/olympus/op-service-account-token).
+# token every host carries (/etc/olympus/op-service-account-token).
 # Values are never logged and the rendered config is mode 0600.
 litellm_op_bin: /opt/homebrew/bin/op
 litellm_op_token_file: /etc/olympus/op-service-account-token

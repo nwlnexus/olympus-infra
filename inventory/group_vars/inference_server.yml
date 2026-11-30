@@ -6,8 +6,8 @@
 # olympus-sdk#701; since olympus-sdk#460 coder-medium, a dedicated coder-heavy, a Qwen3.5 coder-light);
 # data-hub keeps a 7B coder-light and the embedder as the fallback.
 #
-# These vars load for hosts in the `inference_server` inventory group (inventory/inference-server.yml
-# for ansible-pull, inventory/olympus.yml for push). The group holds a9-mega; runbook:
+# These vars load for hosts in the `inference_server` inventory group (inventory/olympus.yml).
+# The group holds a9-mega; runbook:
 # roles/inference-server/README.md.
 
 # The A9's tailnet address (tag:inference, joined 2026-10-27 by bootstrap-host.yml). llama-server binds here only.
@@ -15,14 +15,6 @@ inference_server_tailscale_ip: "100.89.177.55"
 
 # present since 2026-10-28 (HW10 phase E, olympus-sdk#568).
 inference_server_state: present
-
-# ── ansible-pull (applies to the host once it is in the group) ─────────────────
-ansible_pull_state: present
-ansible_pull_inventory: inventory/inference-server.yml
-ansible_pull_playbook: playbooks/pull/olympus.yml
-# TODO(owner): set to the A9's host name (same value as in inventory/inference-server.yml);
-# the pull inventory also defines `localhost`, which the implicit limit would match too.
-ansible_pull_limit: a9-mega
 
 # ── Tailscale ─────────────────────────────────────────────────────────────────
 tailscale_state: present
@@ -35,10 +27,8 @@ tailscale_services: [ssh]
 tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-id', vault='Dev') }}"
 tailscale_oauth_client_secret: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-secret', vault='Dev') }}"
 
-# Not a k3s node: keeps the pull playbook from running eso-bootstrap.
+# Not a k3s node: keeps eso-bootstrap off it.
 k3s_primary: false
-# `common` is skipped fleet-wide, as on compute_hub.
-ansible_pull_skip_tags: common
 atlas_state: present
 baseline_unattended_auto_reboot: false
 

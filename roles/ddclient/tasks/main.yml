@@ -18,9 +18,9 @@
   register: _ddclient_brew_prefix_stat
   when: ansible_facts['os_family'] == 'Darwin'
 
-# ansible-pull runs as `ansible`, but the Homebrew prefix belongs to the login user and
-# Homebrew refuses to run as anyone else: only the prefix owner installs or removes the
-# formula; a pull run checks that it is installed (configure.yml).
+# The Homebrew prefix belongs to the login user, not `ansible`, and Homebrew refuses to run
+# as anyone else: only the prefix owner installs or removes the formula; a run as another
+# user checks that it is installed (configure.yml).
 - name: Decide whether this run may manage the Homebrew package (macOS)
   ansible.builtin.set_fact:
     _ddclient_brew_manage: >-
@@ -100,8 +100,8 @@
 
 # Skip the rest of this role with a `when` on a static import, not `meta: end_host`
 # / `end_play`: those end the whole play for the host, so every later role in
-# playbooks/pull/olympus.yml was skipped too (olympus-sdk#703). `meta: end_role`
-# needs ansible-core 2.18, newer than the distro ansible on the Linux pull hosts.
+# the play was skipped too (olympus-sdk#703). `meta: end_role` needs ansible-core 2.18,
+# newer than the distro ansible on some Linux hosts.
 - name: Decide whether to skip ddclient (no Cloudflare token)
   ansible.builtin.set_fact:
     _ddclient_skip: "{{ _ddclient_state == 'present' and _ddclient_cf_token | default('') == '' }}"

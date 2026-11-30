@@ -9,8 +9,8 @@
 #   node-ip      k3s role, tasks/node-ip.yml: the `node-ip` block in
 #                /etc/rancher/k3s/config.yaml.
 #
-# The baseline part also runs hourly through ansible-pull; this play is for
-# applying it deliberately, with --check --diff first. It needs no secrets.
+# This play applies the baseline part deliberately, with --check --diff first.
+# It needs no secrets.
 #
 # This play NEVER restarts k3s and NEVER reloads systemd-networkd:
 #   - node-ip takes effect when k3s restarts. Restart one server at a time

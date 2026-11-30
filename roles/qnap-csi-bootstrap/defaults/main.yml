@@ -1,6 +1,6 @@
 ---
 # Opt-in role: enable by setting `qnap_csi_state: present` in host/group vars
-# (gated in playbooks/pull/olympus.yml on `qnap_csi_state is defined`). Left
+# (gated on `qnap_csi_state is defined`). Left
 # UNSET here on purpose so the gate only fires where explicitly enabled.
 # Git repo for the QNAP CSI Plugin (Trident-based)
 qnap_csi_repo: https://github.com/qnap-dev/QNAP-CSI-PlugIn.git

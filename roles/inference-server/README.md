@@ -26,7 +26,7 @@ issue nwlnexus/olympus-sdk#568 (HW10). The A9 is a tailnet host managed by olymp
 | Kernel parameters | `/etc/default/grub.d/90-olympus-inference-server.cfg` (+ `update-grub`; never reboots) |
 
 Tags: `inference_server_prepare` (asserts, packages, llama.cpp, models: fetches everything, touches no unit),
-`inference_server_kernel` (GRUB drop-in and reboot notice), `inference-server` (the whole role, as in the pull playbook).
+`inference_server_kernel` (GRUB drop-in and reboot notice), `inference-server` (the whole role).
 `inference_server_state: absent` (the default) removes units, wrappers, caps and watchdog and keeps models, builds and the GRUB drop-in.
 
 ## Vulkan or ROCm: the install choice
@@ -147,18 +147,16 @@ Nothing in the repo targets the box until step 3. Steps 1-2 are on the A9, 3-8 a
 2. **BIOS (precondition, before step 1).** Set the UMA frame buffer to the minimum (0.5 GB, per AMD) so the OS sees about 120+ GB
    (`free -g` at least 120); the TTM parameters provide the GPU memory.
 3. **Fill in the inventory** (one PR to this repo; the host name and address are the only values to add):
-   - `inventory/inference-server.yml`: replace `hosts: {}` with the host (`ansible_host: 127.0.0.1`, `ansible_connection: local`).
    - `inventory/olympus.yml`, group `inference_server`: add `a9-mega` with `ansible_host: 192.168.253.15` (LAN address, push runs).
    - `inventory/group_vars/inference_server.yml`: set `inference_server_tailscale_ip` (marked `TODO`) and flip `inference_server_state` to `present`
-     (a later PR, once the tailnet address is known; `ansible_pull_limit` and `tailscale_hostname` are already `a9-mega`). Merge only after `validate` is green.
-4. **Prepare: the prepare tag** (installs packages, downloads llama.cpp and ~52 GB of GGUF (27B 19.5, 35B-A3B 26.5, 9B 5.7, embedder 0.3 GB; the old 7B stays on disk, 4.7 GB), no unit touched). On the A9 as the
-   `ansible` user, the same way the scheduled pull runs (the `always`-tagged pre-tasks need `/etc/olympus/op-service-account-token`
-   and a Hermes token or `hermes-disabled` flag, as on every host; `baseline` and `ansible-pull` install the schedule on the first full run):
-   `ansible-pull -U https://github.com/nwlnexus/olympus-infra.git -i inventory/inference-server.yml -l <a9-host-name> playbooks/pull/olympus.yml --tags inference_server_prepare`.
+     (a later PR, once the tailnet address is known; `tailscale_hostname` is already `a9-mega`). Merge only after `validate` is green.
+4. **Prepare: the prepare tag** (installs packages, downloads llama.cpp and ~52 GB of GGUF (27B 19.5, 35B-A3B 26.5, 9B 5.7, embedder 0.3 GB; the old 7B stays on disk, 4.7 GB), no unit touched). From olympus-infra,
+   push the role with `playbooks/push/inference-server.yml` (olympus-infra#167; the `always`-tagged pre-tasks need `/etc/olympus/op-service-account-token`, as on every host):
+   `ansible-playbook -i inventory/olympus.yml playbooks/push/inference-server.yml --limit <a9-host-name> --tags inference_server_prepare`.
    Then once more with `-e inference_server_verify_checksums=true` to check every sha256.
 5. **Kernel parameters.** Run the same command with `--tags inference_server_kernel` (or the full role). The play prints `REBOOT REQUIRED`.
    **Reboot the host yourself** (the role never does), then verify `/sys/module/ttm/parameters/pages_limit` is `25165824`.
-6. **Start.** Run the full role (`--tags inference-server`, or let the next scheduled pull do it): it installs the wrappers, units, caps and the watchdog, starts the five
+6. **Start.** Run the full role (`--tags inference-server`): it installs the wrappers, units, caps and the watchdog, starts the five
    instances, waits for `/health` 200 on each (a 27B model takes a minute or more to load) and runs the probes for the instances it started.
 7. **Verify the probes** (from the A9 or any tailnet host; `<ip>` is the tailnet address):
 

@@ -1,11 +1,11 @@
 ---
-# baseline role — security defaults for any Linux host under ansible-pull.
+# baseline role — security defaults for any Linux host (applied by bootstrap-host.yml).
 # Linux-only; macOS hosts that include this role short-circuit to a no-op.
 
 baseline_state: present
 
 # Converge handover (olympus-sdk#341): atlas converge role names that manage this host instead
-# of ansible-pull, set per host in host_vars (e.g. [sshd, fail2ban]). Each skips exactly the
+# of this role, set per host in host_vars (e.g. [sshd, fail2ban]). Each skips exactly the
 # baseline tasks that role replaces; the map is at the top of tasks/linux.yml. [] = no change.
 converge_managed_roles: []
 
@@ -90,8 +90,8 @@ baseline_kvm_amd_nested_off: false
 baseline_node_hardening_ssh_dropin: 00-olympus-baseline.conf
 
 # Extra kernel parameters, {name: value}, written to /etc/sysctl.d/90-olympus-baseline.conf
-# and applied. Empty = no file, nothing changed. For hosts whose hourly pull skips
-# `common` (ansible_pull_skip_tags) but need some of its sysctls.
+# and applied. Empty = no file, nothing changed. For hosts that do not run
+# `common` but need some of its sysctls.
 baseline_sysctls: {}
 
 # Grow the root logical volume (and its filesystem, online) to this size, e.g. "250g".

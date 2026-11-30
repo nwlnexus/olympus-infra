@@ -8,7 +8,7 @@
 #
 # Prerequisites: playbooks/push/bootstrap-host.yml done on the VM (ansible user, op
 # token at /etc/olympus/op-service-account-token, op CLI, baseline with hardening and
-# the pod-bridge IPv6 drop, tailscale, atlas, ansible-pull); k3s_node_ip set in
+# the pod-bridge IPv6 drop, tailscale, atlas); k3s_node_ip set in
 # host_vars; scripts/k3s-health-gate.sh passes.
 #
 # Run from olympus-infra on ai-agent-host (AP="uv tool run --from ansible-core ansible-playbook"):

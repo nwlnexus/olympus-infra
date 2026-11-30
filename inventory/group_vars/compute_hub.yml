@@ -88,27 +88,12 @@ cloudflared_bootstrap_only: true
 cloudflared_ingress_hostname: "ing.compute.nwlnexus.net"
 cloudflared_catch_all_service: "https://traefik.kube-system:443"
 
-# GitOps mode: ESO reads the tunnel creds from this 1Password item. A pull on the primary only
+# GitOps mode: ESO reads the tunnel creds from this 1Password item. A run on the primary only
 # reads it and warns on drift; the owner writes it from the controller with
 # playbooks/push/cloudflared-op-sync.yml (olympus-sdk#1000).
 cloudflared_op_enabled: true
 cloudflared_op_vault: "Dev"
 cloudflared_op_item_title: "compute-hub-cloudflared"
-
-# --- ansible-pull (all nodes) ---
-# The ansible-pull role installs the cron that replaces the cloud-init systemd timer.
-ansible_pull_state: present
-ansible_pull_legacy_users:
-  - ansible
-  - ubuntu
-ansible_pull_inventory: inventory/compute-hub.yml
-ansible_pull_playbook: playbooks/pull/olympus.yml
-ansible_pull_limit: "$(hostname -s)"
-# Kept out of the hourly run until fixed (see PR "make ansible-pull work on
-# every host"): `common` fails on these hosts (package `nc` has no candidate;
-# missing handler) and, once it gets further, would replace resolv.conf and
-# /etc/hosts, install ntp and reset the ansible user's groups.
-ansible_pull_skip_tags: common
 
 # Etcd control plane: never let unattended-upgrades reboot nodes on its own.
 # Pending reboots (/var/run/reboot-required) on several onodes at once would

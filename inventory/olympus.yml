@@ -1,5 +1,5 @@
 ---
-# Unified olympus cluster inventory — push-mode (SSH, not ansible-pull).
+# Unified olympus cluster inventory — push-mode (SSH).
 # Used by push playbooks: playbooks/push/join-naraka-agent.yml, etc.
 # The k3s role vars come from group_vars/compute_hub.yml and group_vars/management-hub.yml.
 #

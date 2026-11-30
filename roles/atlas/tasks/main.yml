@@ -155,7 +155,7 @@
 # back), and a hand edit of a managed unit is reverted by the next updater run: use a
 # drop-in (systemctl edit), which atlas does not manage. This copy
 # is deliberately NOT seed-only: if a sandbox ever stops a host's updater from updating,
-# the next ansible-pull is what puts a working unit back (it cannot be repaired by the
+# the next run of this role (bootstrap-host.yml --tags atlas) is what puts a working unit back (it cannot be repaired by the
 # updater itself, which is the thing that is broken).
 - name: Deploy atlas.service unit (seed only)
   ansible.builtin.copy:

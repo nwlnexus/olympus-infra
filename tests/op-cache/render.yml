@@ -2,9 +2,8 @@
 # Offline test of roles/op-cache (olympus-sdk#1039) with a fake `op` (tests/op-cache/bin/op): no
 # network, no 1Password, no real token. Runs the role against a temporary cache directory and checks
 # when it reads, what it keeps on a failed read (rate limit), and that it works under 1Password
-# Connect (the fake rejects non-JSON `op item get` there, like the real CLI). Also checks that every
-# role in the pull playbook calls `op` in a Connect-compatible form and that the hourly reads go
-# through the cache.
+# Connect (the fake rejects non-JSON `op item get` there, like the real CLI). Also checks that the
+# SSH key and ddclient token reads go through the cache.
 #
 #   ansible-playbook -i tests/op-cache/inventory.yml tests/op-cache/render.yml
 - name: op-cache role
@@ -182,7 +181,7 @@
           - lookup('ansible.builtin.file', _log).splitlines() | length == 5
         quiet: true
 
-    # 7. Under 1Password Connect (OP_CONNECT_* exported by the pull wrapper): `op read` works.
+    # 7. Under 1Password Connect (OP_CONNECT_* exported): `op read` works.
     - name: "7: miss, Connect"
       environment: "{{ _env_base | combine({'FAKE_OP_VALUE': 'value-connect', 'OP_CONNECT_HOST': 'https://connect.example.invalid', 'OP_CONNECT_TOKEN': 'placeholder'}) }}"
       block:
@@ -229,33 +228,16 @@
         path: "{{ _tmp.path }}"
         state: absent
 
-- name: Pull roles read 1Password through the cache, in a Connect-compatible form
+- name: Roles read 1Password through the cache, in a Connect-compatible form
   hosts: all
   gather_facts: false
   vars:
     _repo: "{{ playbook_dir }}/../.."
-    _pull_play: "{{ lookup('ansible.builtin.file', _repo ~ '/playbooks/pull/olympus.yml') | from_yaml }}"
-    _pull_roles: "{{ _pull_play[0].roles | map(attribute='role') | list }}"
     _ssh: "{{ lookup('ansible.builtin.file', _repo ~ '/roles/baseline/tasks/ssh-access.yml') }}"
     _ddclient: "{{ lookup('ansible.builtin.file', _repo ~ '/roles/ddclient/tasks/main.yml') }}"
     _ts_linux: "{{ lookup('ansible.builtin.file', _repo ~ '/roles/tailscale/tasks/linux.yml') | from_yaml }}"
     _mac_agents: "{{ lookup('ansible.builtin.file', _repo ~ '/inventory/group_vars/k3s_mac_agents.yml') | from_yaml }}"
   tasks:
-    # `op item get` without --format json fails under Connect; `op read` and the
-    # community.general.onepassword lookup (always --format json) work with both.
-    - name: No pull role calls `op item get` without --format json
-      vars:
-        _text: "{{ lookup('ansible.builtin.file', item) }}"
-      ansible.builtin.assert:
-        that: >-
-          _text is not search('(op item get|- item\n\s*- get)')
-          or _text is search('--format[ =]json|- --format\n\s*- json')
-        fail_msg: "{{ item }} calls `op item get` without --format json (breaks under 1Password Connect)"
-        quiet: true
-      loop: "{{ query('ansible.builtin.fileglob', *(_pull_roles | map('regex_replace', '^', _repo ~ '/roles/') | map('regex_replace', '$', '/tasks/*.yml'))) }}"
-      loop_control:
-        label: "{{ item | regex_replace('^.*/roles/', 'roles/') }}"
-
     - name: The SSH public key and the ddclient token go through op-cache
       ansible.builtin.assert:
         that:

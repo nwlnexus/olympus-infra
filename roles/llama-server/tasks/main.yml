@@ -37,8 +37,8 @@
       register: _llama_server_brew_prefix
       tags: [llama_server_prepare]
 
-    # ansible-pull runs as `ansible`, but /opt/homebrew belongs to the login user and
-    # Homebrew refuses to run as anyone else: pull runs only check the binary below.
+    # /opt/homebrew belongs to the login user, not `ansible`, and Homebrew refuses to run
+    # as anyone else: a run as `ansible` only checks the binary below.
     - name: Decide whether this run may manage the Homebrew package
       ansible.builtin.set_fact:
         _llama_server_brew_manage: >-

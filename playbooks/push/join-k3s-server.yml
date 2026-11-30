@@ -464,30 +464,6 @@
   tasks:
     - name: Join and verify
       block:
-        # An hourly pull must not run baseline/iscsi/... on the node mid-join.
-        - name: Read the ansible-pull timer state
-          ansible.builtin.command: systemctl is-active ansible-pull.timer
-          register: _pull_timer
-          changed_when: false
-          failed_when: false
-          check_mode: false
-
-        - name: Stop the ansible-pull timer for the join
-          ansible.builtin.systemd:
-            name: ansible-pull.timer
-            state: stopped
-          when: _pull_timer.stdout == 'active'
-
-        - name: Wait for a running pull to finish
-          ansible.builtin.command: systemctl is-active ansible-pull.service
-          register: _pull_svc
-          until: _pull_svc.stdout not in ['active', 'activating', 'deactivating']
-          retries: 90
-          delay: 10
-          changed_when: false
-          failed_when: false
-          check_mode: false
-
         - name: Install k3s as a joining HA server
           ansible.builtin.include_role:
             name: k3s
@@ -668,10 +644,3 @@
         - name: Stop
           ansible.builtin.fail:
             msg: "Join of {{ inventory_hostname }} failed; see the rollback above."
-
-      always:
-        - name: Restore the ansible-pull timer
-          ansible.builtin.systemd:
-            name: ansible-pull.timer
-            state: started
-          when: (_pull_timer.stdout | default('')) == 'active'

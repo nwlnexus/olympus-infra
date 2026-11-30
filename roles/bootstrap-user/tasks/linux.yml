@@ -48,9 +48,6 @@
   become: true
   when: bootstrap_user_state == "present"
 
-# `/var/log/ansible-pull/` is owned by the `ansible-pull` role
-# (group: sudo). Duplicating here with a different group breaks idempotency.
-
 - name: Create /etc/olympus credential directory
   ansible.builtin.file:
     path: "{{ bootstrap_creds_dest }}"

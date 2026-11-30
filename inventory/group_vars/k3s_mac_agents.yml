@@ -57,15 +57,6 @@ tailscale_services:
 tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-id', vault='Dev') }}"
 tailscale_oauth_client_secret: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-secret', vault='Dev') }}"
 
-# --- ansible-pull ---
-ansible_pull_state: present
-ansible_pull_legacy_users:
-  - ansible
-ansible_pull_inventory: inventory/k3s-mac-agents.yml
-ansible_pull_playbook: playbooks/pull/olympus.yml
-ansible_pull_limit: "$(hostname -s)"
-ansible_pull_skip_tags: common
-
 # --- baseline ---
 # The VM is cloud-image Ubuntu on a bridged virtio NIC: baseline_k8s_node_network
 # turns on the CNI-link and wait-online handling. Hardening gives the key-only ansible
@@ -86,6 +77,6 @@ node_prereqs_state: present
 
 # --- iSCSI: initiator for the Trident CSI node plugin, like every other k3s node ---
 # Without this the role's defaults (host_mount, empty portal) ran `iscsiadm -m discovery -p :3260` and failed
-# every pull on these VMs. csi_node only prepares the initiator; Trident does the logins.
+# every run on these VMs. csi_node only prepares the initiator; Trident does the logins.
 iscsi_state: present
 iscsi_mode: csi_node

@@ -1,13 +1,13 @@
 ---
-# Owner-run: place or rotate the 1Password service-account token that a host's ansible-pull uses, at
-# /etc/olympus/op-service-account-token (0600, the pull user). The token must belong to a READ-ONLY service
+# Owner-run: place or rotate the 1Password service-account token that a host's roles and atlas converge use, at
+# /etc/olympus/op-service-account-token (0600, the ansible user). The token must belong to a READ-ONLY service
 # account: fleet hosts never write to 1Password (owner decision 2026-11-17, olympus-sdk#1000). It is read
 # once on the controller with your own `op` sign-in and copied to each host; never printed, never diffed.
 #
 # Always pass --limit (the play refuses to run without one). Dry run, then apply:
 #   ansible-playbook -i inventory/olympus.yml playbooks/push/place-op-token.yml --limit onode-0314ac --check --diff
 #   ansible-playbook -i inventory/olympus.yml playbooks/push/place-op-token.yml --limit onode-0314ac
-# Then check one pull per host. op_token_ref names the secret reference (default below).
+# Then check one converge run per host. op_token_ref names the secret reference (default below).
 
 - name: Place the host service-account token
   hosts: all:!localhost
@@ -56,8 +56,8 @@
       ansible.builtin.copy:
         dest: /etc/olympus/op-service-account-token
         content: "{{ _op_host_token.stdout }}"
-        owner: "{{ ansible_pull_user | default('ansible') }}"
-        group: "{{ 'staff' if ansible_facts['os_family'] == 'Darwin' else (ansible_pull_user | default('ansible')) }}"
+        owner: ansible
+        group: "{{ 'staff' if ansible_facts['os_family'] == 'Darwin' else 'ansible' }}"
         mode: "0600"
       no_log: true
       diff: false

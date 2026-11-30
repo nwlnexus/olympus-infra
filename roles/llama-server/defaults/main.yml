@@ -8,10 +8,10 @@ llama_server_state: absent
 
 # ── Package ───────────────────────────────────────────────────────────────────
 # Homebrew `llama.cpp`, installed `present` (never upgraded by a run) and `brew pin`ned.
-# Homebrew refuses to run as a user that does not own its prefix, and ansible-pull runs
-# as `ansible` while /opt/homebrew belongs to the login user. So install/pin only run
-# when the connecting user owns llama_server_brew_prefix; otherwise the role only
-# asserts that the binary exists at the minimum version (push installs, pull checks).
+# Homebrew refuses to run as a user that does not own its prefix, and /opt/homebrew
+# belongs to the login user, not `ansible`. So install/pin only run when the connecting
+# user owns llama_server_brew_prefix; otherwise the role only asserts that the binary
+# exists at the minimum version.
 llama_server_brew_formula: llama.cpp
 llama_server_brew_prefix: /opt/homebrew
 llama_server_min_version: "0.7.0"

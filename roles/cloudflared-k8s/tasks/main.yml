@@ -12,10 +12,9 @@
 
 # --- CF API TOKEN RESOLUTION ---
 # Prefer an explicit override (push runs / CI); otherwise read from 1Password
-# with the community.general.onepassword lookup. During ansible-pull the
-# wrapper exports OP_SERVICE_ACCOUNT_TOKEN and puts `op` on PATH (see
-# roles/ansible-pull/templates/ansible-pull-run.j2), so the lookup needs no
-# extra plumbing — same pattern as roles/cloudflared and the tailscale lookups.
+# with the community.general.onepassword lookup, which needs `op` on PATH and
+# OP_SERVICE_ACCOUNT_TOKEN (or an `op` sign-in) in the environment — same pattern as
+# roles/cloudflared and the tailscale lookups.
 - name: Resolve Cloudflare API token
   ansible.builtin.set_fact:
     cf_token: >-
@@ -29,8 +28,8 @@
 
 # Skip the rest of this role with a `when` on a static import, not `meta: end_host`
 # / `end_play`: those end the whole play for the host, so every later role in
-# playbooks/pull/olympus.yml was skipped too (olympus-sdk#703). `meta: end_role`
-# needs ansible-core 2.18, newer than the distro ansible on the Linux pull hosts.
+# the play was skipped too (olympus-sdk#703). `meta: end_role` needs ansible-core 2.18,
+# newer than the distro ansible on some Linux hosts.
 - name: Decide whether to skip (no Cloudflare API token could be resolved)
   ansible.builtin.set_fact:
     _cf_k8s_skip: "{{ _cf_k8s_state == 'present' and cf_token | default('') == '' }}"

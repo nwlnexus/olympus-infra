@@ -20,13 +20,9 @@ ansible-playbook -i infra/inventories/management-hub.yml \
 ansible-playbook ... --check --diff
 ```
 
-Pull playbooks (ansible-pull, runs on hosts automatically):
-
-```bash
-# Manually trigger on a host
-ssh management-hub 'sudo ansible-pull -U https://github.com/nwlnexus/olympus-infra.git \
-  playbooks/pull/management-hub.yml'
-```
+Hosts are managed by atlas converge plus the push playbooks in `playbooks/push/` (run
+from this repo with `-i inventory/olympus.yml`, `--check --diff` first). There is no
+ansible-pull path any more (olympus-sdk#344).
 
 ## Key Locations
 
@@ -35,13 +31,12 @@ ssh management-hub 'sudo ansible-pull -U https://github.com/nwlnexus/olympus-inf
 | Roles | `roles/<name>/tasks/main.yml` |
 | Role defaults | `roles/<name>/defaults/main.yml` |
 | Group variables (push) | `../olympus-sdk/infra/inventories/group_vars/` |
-| Pull inventory vars | `inventory/group_vars/` |
-| Pull playbooks | `playbooks/pull/` |
+| Inventory vars | `inventory/group_vars/`, `inventory/host_vars/` |
+| Push playbooks | `playbooks/push/` |
 
 ## Rules
 
 - Roles must be idempotent — running twice produces no changes on the second run
-- Pull playbooks must complete in < 30s — health checks only, no slow installs
 - Use `<role>_state: present|absent` pattern for toggling roles on/off
 - Test with `--check --diff` before applying to production hosts
 - This repo is public — never commit secrets, tokens, or private IPs

@@ -1,7 +1,7 @@
 ---
 galaxy_info:
   author: Olympus Infrastructure Team
-  description: Security baseline for Linux hosts under ansible-pull management
+  description: Security baseline for Linux hosts bootstrapped with bootstrap-host.yml
   company: Olympus Organization
   license: MIT
   min_ansible_version: "2.12"

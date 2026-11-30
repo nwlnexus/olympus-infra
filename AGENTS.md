@@ -1,9 +1,11 @@
 # olympus-infra — Agent Context
 
-Public repo containing Ansible roles and pull-mode playbooks for the Olympus homelab.
-This repo is public so `ansible-pull` can run on hosts without credentials.
+Public repo containing Ansible roles and push playbooks for the Olympus homelab.
+Hosts are managed by atlas converge plus the push playbooks in `playbooks/push/`; the
+ansible-pull path (pull playbooks, pull inventories, the `ansible-pull` role) was retired
+in olympus-sdk#344. This repo stays public, so it holds no secrets.
 
-Push playbooks (with secrets) live in the private `olympus-sdk` sibling repo.
+Push playbooks that need secrets live in the private `olympus-sdk` sibling repo.
 
 ## Repository Structure
 
@@ -23,9 +25,7 @@ olympus-infra/
 │   ├── eso-bootstrap         # ExternalSecret for cluster secrets
 │   ├── external-dns          # external-dns Helm deployment
 │   ├── cert-manager          # cert-manager Helm deployment
-│   ├── ansible-pull          # ansible-pull wrapper + systemd timer / LaunchDaemon
 │   ├── data-services         # data-hub retired-service cleanup, wired networking; Postgres (retired on data-hub)
-│   ├── hermes-classify-include # Hermes dynamic role/include support
 │   ├── iscsi                 # iSCSI prerequisites for QNAP-backed storage
 │   ├── ollama                # Ollama (retired on data-hub 2026-10-27; kept for rollback)
 │   ├── llama-server          # llama.cpp llama-server, one LaunchDaemon per model + watchdog (macOS)
@@ -37,14 +37,10 @@ olympus-infra/
 │   └── node-prereqs          # k3s node prerequisites
 ├── playbooks/
 │   ├── data-services.yml     # Push playbook for data-hub: data-services + llama-server
-│   └── pull/                 # ansible-pull playbooks (run daily on hosts)
-│       ├── compute-hub.yml
-│       ├── management-hub.yml # Retired context, kept for history
-│       └── olympus.yml        # Unified pull playbook for live hosts
+│   └── push/                 # Push playbooks (bootstrap-host, join-k3s-*, place-op-token, k3s ops, Cloudflare)
 └── inventory/
-    ├── group_vars/           # Variables per group (all.yml, data-hub.yml, etc.)
+    ├── group_vars/           # Variables per group (all.yml, data_hub.yml, etc.)
     ├── host_vars/            # Variables per host
-    ├── data-hub.yml          # Pull inventory for data-hub
     └── olympus.yml           # Unified push inventory: k3s, data tier, provisioning
 ```
 
@@ -54,7 +50,7 @@ olympus-infra/
 |---|---|---|
 | olympus | Ubuntu on onode-030c31/0312ce/0314ac, onode-0636e4/062caa, plus naraka-01 | Single k3s HA cluster: control-plane (embedded etcd) on the five onodes, naraka-01 as a general worker (k3s agent, no taint; 4 CPUs / 127 GiB) |
 | data-hub | macOS (Apple Silicon) | Native data tier and model host; **not** a k8s node |
-| styx | Linux (Ubuntu 26.04; bond0) | PXE provisioning host, Plex, iSCSI + NFS mounts; **not** a k8s node |
+| styx | Retired | Decommissioned October 2026; its pull playbook, inventory and host vars were removed with ansible-pull (olympus-sdk#344) |
 | management-hub | Retired | Historical context only; do not add new services here |
 
 ### k3s server pools (inventory/olympus.yml)
@@ -62,10 +58,10 @@ olympus-infra/
 | Group | Hosts | Notes |
 |---|---|---|
 | `compute_hub` | onode-030c31 (cluster-init), onode-0312ce, onode-0314ac | Default compute pool, untainted. Carries the cluster-scoped one-shot roles (1Password Connect, ESO, cloudflared-k8s, Trident bootstrap) on the primary. |
-| `agent_services` | onode-0636e4 (.11), onode-062caa (.12) | HW9 (olympus-sdk#567): etcd members too (5 in all), but labelled and tainted `olympus.io/role=agent-services(:NoSchedule)`; only memory and inference are pinned there (the ARC runners stay on `compute_hub`, owner decision 2026-10-28). Bootstrapped with `playbooks/push/bootstrap-host.yml`, joined one at a time with `playbooks/push/join-k3s-server.yml`. Pull inventory `inventory/agent-services.yml`. |
-| `k3s_mac_agents` | mmini-01-vm, mmini-02-vm | Linux arm64 Tart VMs on the Mac minis (olympus-sdk#694, H20). k3s agents only (never in `k3s_servers`), labelled `olympus.io/host=mac-mini` + `olympus.io/mac-host=<mac>`, tainted `olympus.io/arch=arm64:NoSchedule`. `node_ip` comes from the DHCP reservation (host_vars TODO). Bootstrapped with `bootstrap-host.yml`, joined one at a time with `playbooks/push/join-k3s-agent.yml`; runbook `docs/runbooks/2026-10-31-k3s-agent-mac-mini-vms.md`. Pull inventory `inventory/k3s-mac-agents.yml`. |
+| `agent_services` | onode-0636e4 (.11), onode-062caa (.12) | HW9 (olympus-sdk#567): etcd members too (5 in all), but labelled and tainted `olympus.io/role=agent-services(:NoSchedule)`; only memory and inference are pinned there (the ARC runners stay on `compute_hub`, owner decision 2026-10-28). Bootstrapped with `playbooks/push/bootstrap-host.yml`, joined one at a time with `playbooks/push/join-k3s-server.yml`. |
+| `k3s_mac_agents` | mmini-01-vm, mmini-02-vm | Linux arm64 Tart VMs on the Mac minis (olympus-sdk#694, H20). k3s agents only (never in `k3s_servers`), labelled `olympus.io/host=mac-mini` + `olympus.io/mac-host=<mac>`, tainted `olympus.io/arch=arm64:NoSchedule`. `node_ip` comes from the DHCP reservation (host_vars TODO). Bootstrapped with `bootstrap-host.yml`, joined one at a time with `playbooks/push/join-k3s-agent.yml`; runbook `docs/runbooks/2026-10-31-k3s-agent-mac-mini-vms.md`. |
 | `k3s_servers` | parent of both | Every etcd member; `playbooks/push/kube-vip.yml` targets it. |
-| `k3s_agents` | naraka-01 | General worker since olympus-sdk#567: no `olympus.io/role` label or taint (the old `management-hub` placement is retired; its pull inventory and group name remain for ansible-pull only). The ARC runner sets exclude it by hostname (4 CPUs). `join-naraka-agent.yml` refuses any other host. |
+| `k3s_agents` | naraka-01 | General worker since olympus-sdk#567: no `olympus.io/role` label or taint (the old `management-hub` placement is retired, and so is its pull inventory). The ARC runner sets exclude it by hostname (4 CPUs). `join-naraka-agent.yml` refuses any other host. |
 
 The old `compute-hub`/`management-hub` split has converged into the single
 `olympus` cluster. Ansible changes should target the live `olympus` inventory
@@ -116,11 +112,9 @@ data-hub is the fallback inference node behind the A9: the cluster LiteLLM
 (`litellm_state: absent`) and the 27B instance were retired (olympus-sdk#569,
 olympus-sdk#701). `roles/llama-server` owns it; `playbooks/data-services.yml` runs
 `ollama`, `llama-server`, `litellm` (the last only to keep it removed) as a
-second play after `data-services`, and the hourly pull (`playbooks/pull/olympus.yml`)
-runs `ollama` then `llama-server` on Darwin. Vars live in `inventory/group_vars/data_hub.yml`
-(the host is in the `data_hub` group in both `inventory/olympus.yml` and the pull
-inventory `inventory/data-hub.yml`; before 2026-10-20 the file was `data-hub.yml`,
-matched no group, and applied to nothing).
+second play after `data-services`. Vars live in `inventory/group_vars/data_hub.yml`
+(the host is in the `data_hub` group in `inventory/olympus.yml`; before 2026-10-20 the
+file was `data-hub.yml`, matched no group, and applied to nothing).
 
 History: Ollama 0.30.11's MLX engine stopped completing generations for
 `qwen3.6:27b-mlx` on 2026-10-26 (also after a restart), while its `/api/tags` probe
@@ -155,15 +149,15 @@ stayed green. The owner chose a hard cutover with no soak (olympus-sdk#588, plan
     revisions with `get_url` and a sha256 (the LFS oid), only when missing; the size is
     asserted on every run, the full sha256 only with `-e llama_server_verify_checksums=true`.
   - Homebrew refuses to run as a user that does not own `/opt/homebrew` (the login user),
-    so the pull (as `ansible`) only asserts the binary and its version; install and pin
-    happen in the push. `--tags llama_server_prepare` runs only the asserts, package,
+    so a run as `ansible` only asserts the binary and its version; install and pin
+    happen in a push run as the login user. `--tags llama_server_prepare` runs only the asserts, package,
     models directory, downloads and removals, without touching a LaunchDaemon.
   - A changed wrapper or plist is reloaded (bootout, then a retried bootstrap); an
     unloaded daemon is bootstrapped; a running, unchanged one is never touched. Plists
     of instances that left the list are booted out and removed (never the watchdog).
     After a (re)start the role waits for `/health` 200 and probes: a strict
     `json_schema` chat request must return `{"ok": <bool>}`, an embedding must have 768
-    values. Unchanged runs skip the probes (`llama_server_probe_mode`), so an hourly pull
+    values. Unchanged runs skip the probes (`llama_server_probe_mode`), so a re-run
     never queues behind a long extraction on a single slot.
   - **Watchdog** (`com.olympus.llama-server-watchdog`, `/usr/local/bin/llama-server-watchdog`,
     every 60 s, log `/var/log/llama-server-watchdog.log`): `/health` 503 means loading and
@@ -240,7 +234,7 @@ the server in the dashboard. Needs the token permission MCP Portals Edit. Runboo
 Linux hosts. These kernel parameters are global, so setting them on k3s nodes
 also affects the cloudflared pods. The value matches quic-go's expected UDP
 buffer ceiling and prevents intermittent tunnel control-stream failures and edge
-502s caused by packet loss. The unified pull playbook skips `common` on Darwin,
+502s caused by packet loss. `common` is not run on Darwin,
 so this tuning is not applied to data-hub.
 
 `roles/common` also raises `fs.inotify.max_user_instances` to `8192` and
@@ -312,7 +306,7 @@ State variables (`<role>_state: present|absent`) control whether a role installs
 1. Create `roles/<name>/` with standard Ansible structure (`tasks/main.yml`, `defaults/main.yml`, etc.)
 2. Add role defaults with sensible values
 3. Document any required variables in `defaults/main.yml`
-4. Wire into the appropriate push playbook in `olympus-sdk/infra/push-playbooks/`
+4. Wire into the appropriate push playbook in `playbooks/push/` (or `olympus-sdk/infra/push-playbooks/` when it needs secrets)
 5. Add group/host vars as needed in `inventory/`
 
 ## Testing
@@ -326,8 +320,8 @@ ansible-playbook -i inventory/olympus.yml --limit data_services playbooks/data-s
   --check --diff
 ```
 
-Pull playbooks run daily via ansible-pull on each host. Keep them idempotent and
-fast; avoid slow package/service mutations unless the role is explicitly
+Push playbooks are run by hand (or by atlas converge for the roles it owns). Keep roles
+idempotent; avoid slow package/service mutations unless the role is explicitly
 opted-in by a `<role>_state` variable.
 
 To merge without a merge command, label the PR `automerge` (`gh pr edit <n> --add-label automerge`) and `.github/workflows/automerge.yml` squash-merges it once the base branch's required checks pass (GitHub App credentials: olympus-sdk#576).

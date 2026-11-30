@@ -63,9 +63,6 @@
   become: true
   when: bootstrap_user_state == "present"
 
-# `/var/log/ansible-pull/` is owned by the `ansible-pull` role
-# (group: admin on Darwin). Duplicating here breaks idempotency.
-
 - name: Remove ansible user (macOS)
   ansible.builtin.command: sysadminctl -deleteUser {{ bootstrap_user_name }}
   become: true

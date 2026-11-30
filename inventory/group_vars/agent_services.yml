@@ -11,7 +11,7 @@
 # Why a group of its own and not compute_hub:
 #   - compute_hub carries cluster-scoped one-shot roles (eso-bootstrap,
 #     cloudflared-k8s, qnap-csi-bootstrap, the kubeconfig export to
-#     1Password) whose only guard in the pull playbook is `k3s_primary | default(true)`,
+#     1Password) whose only guard is `k3s_primary | default(true)`,
 #     the label olympus.io/role=compute-hub, and ddclient. None of that belongs here,
 #     and none of it is defined below (so a missing host var cannot turn it on).
 #   - "compute_hub = the three original etcd members" is assumed elsewhere: the
@@ -34,7 +34,7 @@ ansible_user: ansible
 # --- k3s HA server (joining; never cluster-init) ---
 k3s_state: present
 k3s_ha: true
-k3s_primary: false   # also gates every cluster-scoped role in playbooks/pull/olympus.yml
+k3s_primary: false   # also gates every cluster-scoped role
 k3s_init: false
 k3s_agent: false
 k3s_disable: [traefik]
@@ -94,16 +94,6 @@ tailscale_oauth_client_secret: "{{ lookup('community.general.onepassword', 'ansi
 # --- Not on these nodes ---
 # No public per-node DNS record (compute_hub's ddclient). Opt in per host if wanted.
 ddclient_state: absent
-
-# --- ansible-pull ---
-ansible_pull_state: present
-ansible_pull_legacy_users:
-  - ansible
-ansible_pull_inventory: inventory/agent-services.yml
-ansible_pull_playbook: playbooks/pull/olympus.yml
-ansible_pull_limit: "$(hostname -s)"
-# Same as compute_hub: `common` is kept out of the hourly run (see compute_hub.yml).
-ansible_pull_skip_tags: common
 
 # --- baseline ---
 # etcd members: never let unattended-upgrades reboot them. Five members tolerate two

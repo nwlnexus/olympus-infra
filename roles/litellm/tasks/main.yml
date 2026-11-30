@@ -54,8 +54,8 @@
   failed_when: false
   when: litellm_state == "absent"
 
-# ── Secrets: `op read` on the host, authenticated by the service-account token that
-# ansible-pull already uses. No Connect host/token, nothing on a command line.
+# ── Secrets: `op read` on the host, authenticated by the service-account token every
+# host carries. No Connect host/token, nothing on a command line.
 # check_mode: false so --check can render the config; values are never logged.
 - name: Read the 1Password service-account token
   ansible.builtin.slurp:

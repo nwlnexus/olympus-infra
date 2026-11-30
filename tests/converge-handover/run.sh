@@ -3,7 +3,8 @@
 # container (distro ansible, systemd as PID 1) three times and compare the task results:
 #   base  = origin/main's roles, converge_managed_roles unset
 #   empty = this tree, converge_managed_roles unset   -> must equal base (plus the two handover tasks
-#           and the ssh-access include, split out of ssh.yml)
+#           and the ssh-access include, split out of ssh.yml, when base predates them; minus the
+#           ansible-pull logrotate tasks, removed in olympus-sdk#344, when base predates that)
 #   full  = this tree, every converge role listed     -> only the mapped tasks drop out
 # Needs podman. Nothing touches a real host.
 #
@@ -41,7 +42,7 @@ run empty /src/roles
 run full /src/roles "$all"
 run typo /src/roles '{"converge_managed_roles":["sshd","fail2bam"]}'
 
-echo "== base vs empty (expected: only the two 'Converge handover' tasks and the ssh-access include added)"
+echo "== base vs empty (expected: nothing, or only the handover tasks / ansible-pull logrotate tasks named above)"
 diff "$work/base.txt" "$work/empty.txt" || true
 echo "== empty vs full (expected: only the mapped tasks gone or skipped)"
 diff "$work/empty.txt" "$work/full.txt" || true
@@ -50,10 +51,13 @@ grep -E 'failed|handover' "$work/typo.txt" || true
 
 # Assertions (exit 1 on an unexpected result).
 fail=0
-added=$(diff "$work/base.txt" "$work/empty.txt" | grep -c '^[<>]' || true)
-expected_added=$(diff "$work/base.txt" "$work/empty.txt" | grep -c -E '^> ok\s+baseline : (Converge handover — |baseline — ansible account SSH access$)' || true)
-[ "$added" = 3 ] && [ "$expected_added" = 3 ] || { echo "FAIL: base vs empty differs beyond the handover tasks"; fail=1; }
-for t in 'baseline — ansible account SSH access' 'Ensure ansible user .local/bin exists' 'Configure logrotate for ansible-pull logs'; do
+# Allowed differences: the handover tasks and the ssh-access include (present only when base predates them), and
+# the ansible-pull logrotate tasks and the include that named them (gone since olympus-sdk#344, so absent from this
+# tree and present in a base that predates that removal). Drop the allowances once base is a ref without them.
+unexpected=$(diff "$work/base.txt" "$work/empty.txt" | grep -E '^[<>]' \
+  | grep -c -v -E '^[<>] (ok|changed|skipped)\s+baseline : (Converge handover — |baseline — ansible account SSH access$|baseline — logrotate( for ansible-pull)?$|(Configure logrotate for ansible-pull logs|Remove ansible-pull logrotate config \(state=absent\))$)' || true)
+[ "$unexpected" = 0 ] || { echo "FAIL: base vs empty differs beyond the handover tasks"; fail=1; }
+for t in 'baseline — ansible account SSH access' 'Ensure ansible user .local/bin exists' 'Look for the duplicate cloud-init logrotate rules'; do
   grep -q -F "$t" "$work/full.txt" || { echo "FAIL: '$t' missing with every role listed"; fail=1; }
 done
 for t in 'baseline — SSH hardening' 'baseline — fail2ban' 'baseline — unattended upgrades' 'baseline — time sync' 'baseline — firewall (UFW)' 'Install logrotate'; do

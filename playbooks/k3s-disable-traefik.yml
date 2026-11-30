@@ -4,11 +4,11 @@
 # Adds the `disable:` block to the existing config using blockinfile (idempotent).
 # Run against one cluster at a time during the maintenance window:
 #
-#   # management-hub (single node):
-#   ansible-playbook -i inventory/management-hub.yml playbooks/k3s-disable-traefik.yml
+#   # naraka-01 (single node, k3s_agents group):
+#   ansible-playbook -i inventory/olympus.yml playbooks/k3s-disable-traefik.yml --limit naraka-01
 #
 #   # compute-hub (HA — run against primary first, then secondaries):
-#   ansible-playbook -i inventory/compute-hub.yml playbooks/k3s-disable-traefik.yml \
+#   ansible-playbook -i inventory/olympus.yml playbooks/k3s-disable-traefik.yml \
 #     --limit onode-030c31   # primary node hostname — check inventory/host_vars/
 #
 # After running: verify with `kubectl get deploy -n kube-system traefik` returning NotFound,

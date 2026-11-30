@@ -1,0 +1,33 @@
+---
+# The A9 inference host (a9-mega): llama-server instances, models, watchdog, connection caps and the
+# amdgpu/TTM GRUB drop-in (roles/inference-server). Replaces the hourly ansible-pull run of the same
+# role (olympus-sdk#344): the host keeps its configuration between runs; run this play when the
+# models, instances or role change.
+#
+# The role never reboots. A changed GRUB drop-in reports "reboot pending"; reboot by hand.
+# A run restarts an instance only when its wrapper, unit or build changed.
+#
+# Needs no secrets (models come from Hugging Face at pinned revisions). Run from olympus-infra:
+#   ansible-playbook -i inventory/olympus.yml playbooks/push/inference-server.yml --check --diff
+#   ansible-playbook -i inventory/olympus.yml playbooks/push/inference-server.yml
+# `--tags inference-server` is implied; tailscale and the baseline stay with
+# playbooks/push/bootstrap-host.yml (`--tags tailscale`) and atlas converge.
+
+- name: A9 inference server
+  hosts: inference_server
+  gather_facts: true
+  serial: 1
+  max_fail_percentage: 0
+
+  pre_tasks:
+    - name: The inference server role is enabled for this host
+      ansible.builtin.assert:
+        that:
+          - inference_server_state | default('absent') == 'present'
+          - ansible_facts['os_family'] == 'Debian'
+        fail_msg: inference_server_state is not present here, or the host is not Debian
+        quiet: true
+
+  roles:
+    - role: inference-server
+      tags: [inference-server]

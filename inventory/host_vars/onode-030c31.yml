@@ -34,3 +34,8 @@ converge_managed_roles:
   - ansible-ssh-key
   - iscsi
   - ddclient
+
+# Root LV: the installer made it 100G on the 931G NVMe (VG free ~828G); the node ran
+# down to 16 GiB free under CI runner load (olympus-sdk#1250). Grow-only, online
+# (lvextend -r); playbooks/push/root-lv.yml, baseline role tasks/root-lv.yml.
+baseline_root_lv_size: 400g

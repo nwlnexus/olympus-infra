@@ -25,6 +25,15 @@ k3s_node_ip: ""
 # Changing it needs a k3s restart, one server at a time, checking
 # scripts/k3s-health-gate.sh before the next.
 k3s_kubelet_args: []
+# Extra KubeletConfiguration fields, written as a drop-in file in the kubelet's
+# config directory (k3s passes --config-dir=<k3s_kubelet_config_dir>; tasks/kubelet-config.yml).
+# For settings the kubelet has no command-line flag for, such as imageMaximumGCAge.
+# A drop-in overrides k3s's own 00-k3s-defaults.conf; a kubelet-arg flag overrides both,
+# so keep a field in one place only. Empty = no drop-in (an existing one is removed).
+# Changing it needs a k3s restart, one server at a time, like k3s_kubelet_args.
+k3s_kubelet_config: {}
+k3s_kubelet_config_dir: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d
+k3s_kubelet_config_file: 50-olympus.conf
 # If set, patches kubeconfig server URL from 127.0.0.1:6443 to this FQDN.
 # Should match one of the entries in k3s_tls_san.
 k3s_external_server: ""

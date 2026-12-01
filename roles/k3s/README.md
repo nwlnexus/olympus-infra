@@ -31,6 +31,17 @@ loopback, the pod network and the cluster nodes to that port.
 `playbooks/push/k3s-etcd-metrics.yml` applies it without restarting k3s; restart
 one server at a time with `scripts/k3s-health-gate.sh` between servers.
 
+## Kubelet config drop-in
+
+`k3s_kubelet_config` (a dict of KubeletConfiguration fields, empty by default) is written to
+`/var/lib/rancher/k3s/agent/etc/kubelet.conf.d/50-olympus.conf` (`tasks/kubelet-config.yml`).
+k3s starts the kubelet with `--config-dir` on that directory and writes only its own
+`00-k3s-defaults.conf` there, so the drop-in overrides k3s's defaults; a `kubelet-arg` flag
+still overrides both. Use it for fields with no kubelet flag, such as `imageMaximumGCAge`.
+It is read at kubelet start: stage it with `playbooks/push/k3s-kubelet-config.yml` and
+restart one node at a time with `scripts/k3s-health-gate.sh` between nodes; check with
+`kubectl get --raw /api/v1/nodes/<node>/proxy/configz`. An empty dict removes the file.
+
 ## Kubernetes API audit log
 
 `k3s_audit_log_enabled` (HA servers, default false) turns on kube-apiserver audit

@@ -1,0 +1,24 @@
+---
+# Grow the root LV and its filesystem online to baseline_root_lv_size (host_vars), with
+# roles/baseline/tasks/root-lv.yml: lvextend -r, grow-only, no reboot, no service restart.
+# For hosts outside bootstrap-host.yml's groups (the compute_hub servers, olympus-sdk#1250).
+# A host without baseline_root_lv_size is skipped.
+#
+# Per host, --check first (it prints the size it would set), then for real:
+#   ansible-playbook -i inventory/olympus.yml playbooks/push/root-lv.yml --limit <host> --check
+#   ansible-playbook -i inventory/olympus.yml playbooks/push/root-lv.yml --limit <host>
+# Verify: df -BG / shows the new size. There is no rollback (ext4 does not shrink online);
+# the VG space stays allocated to root.
+
+- name: Grow the root LV
+  hosts: all
+  gather_facts: false
+  serial: 1
+  max_fail_percentage: 0
+
+  tasks:
+    - name: Grow the root LV and filesystem
+      ansible.builtin.import_role:
+        name: baseline
+        tasks_from: root-lv.yml
+      when: baseline_root_lv_size | default('') | length > 0

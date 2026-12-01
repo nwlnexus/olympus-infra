@@ -1,0 +1,42 @@
+---
+# A KubeletConfiguration drop-in (k3s_kubelet_config) in the kubelet's config directory.
+# k3s starts the kubelet with --config-dir=/var/lib/rancher/k3s/agent/etc/kubelet.conf.d
+# and writes its own 00-k3s-defaults.conf there at each start; files that sort after it
+# override its fields. Used for fields with no kubelet flag (imageMaximumGCAge).
+#
+# Like tasks/kubelet-args.yml this never restarts k3s: the kubelet reads the directory
+# only at start. Restart one server at a time, secondaries first and the cluster-init
+# node last, with scripts/k3s-health-gate.sh before and after each; agents after the
+# servers. Check the result with
+#   kubectl get --raw /api/v1/nodes/<node>/proxy/configz
+# An empty k3s_kubelet_config removes the drop-in (takes effect at the next restart).
+
+- name: Kubelet config directory
+  ansible.builtin.file:
+    path: "{{ k3s_kubelet_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+  when: k3s_kubelet_config | default({}) | length > 0
+
+- name: Kubelet config drop-in
+  ansible.builtin.copy:
+    dest: "{{ k3s_kubelet_config_dir }}/{{ k3s_kubelet_config_file }}"
+    content: |
+      # ANSIBLE MANAGED (olympus-infra roles/k3s, k3s_kubelet_config). Read at kubelet start.
+      {{ {'apiVersion': 'kubelet.config.k8s.io/v1beta1', 'kind': 'KubeletConfiguration'}
+         | combine(k3s_kubelet_config) | to_nice_yaml(indent=2) }}
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+  when: k3s_kubelet_config | default({}) | length > 0
+
+- name: Remove the kubelet config drop-in (k3s_kubelet_config is empty)
+  ansible.builtin.file:
+    path: "{{ k3s_kubelet_config_dir }}/{{ k3s_kubelet_config_file }}"
+    state: absent
+  become: true
+  when: k3s_kubelet_config | default({}) | length == 0

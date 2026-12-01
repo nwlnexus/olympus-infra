@@ -216,6 +216,13 @@
     - k3s_ha | default(false)
     - not (k3s_agent | default(false))
 
+# ── kubelet config drop-in (all modes) ──────────────────────────────────────
+# Before the install, so a new node's kubelet starts with it. Never restarts k3s
+# (see tasks/kubelet-config.yml).
+- name: Kubelet config drop-in
+  ansible.builtin.include_tasks: kubelet-config.yml
+  when: _k3s_state == 'present'
+
 # Every install must pin an exact version. An unpinned install takes `latest`,
 # which is how naraka-01 ended up three minors ahead of the control plane.
 # Upgrades go through system-upgrade-controller Plans in olympus-gitops, never

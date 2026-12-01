@@ -11,3 +11,13 @@ baseline_op_ssh_pubkey_item: "6hssesmhbntdyu3ris7ou44nzi"
 # not upgrade running nodes: upgrades go through the system-upgrade-controller
 # Plans in olympus-gitops (clusters/olympus/system-upgrade/).
 k3s_version: "v1.35.9+k3s1"
+
+# Kubelet image garbage collection on every k3s node (roles/k3s/tasks/kubelet-config.yml,
+# olympus-sdk#1250). The kubelet defaults (GC at 85 % disk use, no age limit) never ran on
+# the onodes: they sat at 50-60 % while unused images piled up (149 of 164 on one node,
+# old CI runner digests among them). Images unused for 14 days go regardless of disk use;
+# at 70 % use, GC frees down to 60 %. Takes effect at each node's next k3s restart.
+k3s_kubelet_config:
+  imageGCHighThresholdPercent: 70
+  imageGCLowThresholdPercent: 60
+  imageMaximumGCAge: 336h

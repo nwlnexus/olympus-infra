@@ -1,0 +1,297 @@
+---
+# Pin netplan's `id0` (match `en*`) to the NIC that carries the node's LAN
+# address (olympus-infra#63), in a separate file that sorts after the
+# hand-managed one. Not imported by main.yml: only
+# playbooks/push/k3s-netplan-pin.yml runs it, on one host, right before a
+# planned reboot of that host.
+#
+# - The id stays `id0`, so netplan still renders 10-netplan-id0.network and the
+#   carrier-loss drop-in (here and in converge's k8s-carrier-loss) keeps applying.
+# - The pin is the NIC's permanent MAC, read from facts at run time and never
+#   stored in this (public) repo. netplan merges it with the existing name
+#   match, so the result is `Name=en*` AND `PermanentMACAddress=`: a kernel or
+#   firmware rename within en* does not cut the node off. The DHCP reservation
+#   is tied to the same MAC.
+# - Nothing here runs netplan apply/try or reloads/restarts networkd; see
+#   k8s-network.yml for why. A daemon-reload re-renders /run/systemd/network
+#   (netplan is a systemd generator) but networkd reads it at its next start,
+#   so write the pin only right before the reboot.
+# - `netplan generate --root-dir` is NOT used on the host: netplan 1.1 also runs
+#   `systemctl daemon-reload` and a udev reload. The bare generator only writes
+#   below --root-dir.
+# - The guard (files/olympus-netplan-pin-guard.sh) is armed before the pin is
+#   written and rolls it back if the next boot has no node address.
+
+- name: Pin state is valid
+  ansible.builtin.assert:
+    that: baseline_netplan_pin_state in ['present', 'absent']
+    quiet: true
+
+- name: Pin netplan to the LAN NIC
+  # A guard-cleanup run never writes the pin: after a rollback that would leave a
+  # pin with no guard.
+  when:
+    - baseline_netplan_pin_state == 'present'
+    - baseline_netplan_pin_guard_state == 'present'
+  block:
+    - name: The declared NIC carries the node address and the default route
+      ansible.builtin.assert:
+        that:
+          - baseline_netplan_pin_nic | length > 0
+          - k3s_node_ip | default('') | length > 0
+          - baseline_netplan_pin_nic in ansible_facts.interfaces
+          - _nic.active | bool
+          - k3s_node_ip in _nic_addresses
+          - ansible_facts.default_ipv4.interface == baseline_netplan_pin_nic
+          - _nic.macaddress is match('^([0-9a-f]{2}:){5}[0-9a-f]{2}$')
+        fail_msg: >-
+          baseline_netplan_pin_nic ({{ baseline_netplan_pin_nic }}) on {{ inventory_hostname }} is not the
+          active NIC with k3s_node_ip and the default route. Nothing was changed.
+        quiet: true
+      vars:
+        _nic: "{{ ansible_facts[baseline_netplan_pin_nic] }}"
+        _nic_addresses: >-
+          {{ ([_nic.ipv4 | default({})] + (_nic.ipv4_secondaries | default([])))
+             | selectattr('address', 'defined') | map(attribute='address') | list }}
+
+    - name: Read how the NIC got its MAC
+      ansible.builtin.command: "cat /sys/class/net/{{ baseline_netplan_pin_nic }}/addr_assign_type"
+      register: _pin_assign
+      changed_when: false
+      check_mode: false
+
+    - name: The MAC is the NIC's permanent address
+      ansible.builtin.assert:
+        that: _pin_assign.stdout | trim == '0'
+        fail_msg: "The MAC of {{ baseline_netplan_pin_nic }} is not permanent; PermanentMACAddress= would not match."
+        quiet: true
+
+    - name: Compose the pin
+      ansible.builtin.set_fact:
+        _pin_content: |
+          # Managed by Ansible (baseline role, netplan-pin.yml): only the LAN NIC.
+          network:
+            version: 2
+            ethernets:
+              id0:
+                match:
+                  macaddress: "{{ ansible_facts[baseline_netplan_pin_nic].macaddress }}"
+
+    # ── Render it offline, below a temporary directory ───────────────────────
+    - name: Create a temporary root
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .netplan-pin
+      register: _pin_tmp
+      become: true
+      check_mode: false
+      changed_when: false
+
+    - name: Render the candidate with the bare netplan generator
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          mkdir -p "$ROOT/etc/netplan"
+          cp -p /etc/netplan/*.yaml "$ROOT/etc/netplan/"
+          umask 077
+          cat > "$ROOT/etc/netplan/60-k3s-lan-nic.yaml"
+          /usr/libexec/netplan/generate --root-dir "$ROOT" >&2
+          cd "$ROOT/run/systemd/network"
+          ls
+          echo ---
+          sed -n '/^\[Match\]/,/^$/p' 10-netplan-id0.network
+          grep -x 'DHCP=ipv4' 10-netplan-id0.network
+        stdin: "{{ _pin_content }}"
+      environment:
+        ROOT: "{{ _pin_tmp.path }}"
+      register: _pin_render
+      become: true
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Remove the temporary root
+      ansible.builtin.file:
+        path: "{{ _pin_tmp.path }}"
+        state: absent
+      become: true
+      check_mode: false
+      changed_when: false
+
+    - name: The rendered network is id0 with DHCP, narrowed to this one MAC
+      ansible.builtin.assert:
+        that:
+          - _pin_render.rc == 0
+          - _pin_render.stdout_lines | reject('equalto', '') | list == _want
+        fail_msg: >-
+          The netplan generator did not render the expected network (rc {{ _pin_render.rc }}):
+          {{ _pin_render.stdout }} {{ _pin_render.stderr }}. Nothing was changed.
+        quiet: true
+      vars:
+        _want:
+          - 10-netplan-id0.network
+          - "---"
+          - "[Match]"
+          - "PermanentMACAddress={{ ansible_facts[baseline_netplan_pin_nic].macaddress }}"
+          - "Name=en*"
+          - "DHCP=ipv4"
+
+    # ── Arm the guard (only when the pin is about to change), then write ─────
+    - name: Read the current pin
+      ansible.builtin.slurp:
+        src: /etc/netplan/60-k3s-lan-nic.yaml
+      register: _pin_current
+      become: true
+      failed_when: false
+
+    - name: Decide whether the pin changes
+      ansible.builtin.set_fact:
+        _pin_changes: "{{ (_pin_current.content | default('') | b64decode) != _pin_content }}"
+
+    - name: Arm the boot guard
+      when: _pin_changes | bool
+      become: true
+      block:
+        - name: Create the guard state directory
+          ansible.builtin.file:
+            path: /var/lib/olympus-netplan-pin
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: Install the guard script
+          ansible.builtin.copy:
+            src: olympus-netplan-pin-guard.sh
+            dest: /usr/local/sbin/olympus-netplan-pin-guard
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: Install the guard service
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/olympus-netplan-pin-guard.service
+            content: |
+              # Managed by Ansible (baseline role, netplan-pin.yml).
+              [Unit]
+              Description=Roll back the netplan NIC pin when the node address is missing after boot
+              ConditionPathExists=/var/lib/olympus-netplan-pin/armed
+
+              [Service]
+              Type=oneshot
+              ExecStart=/usr/local/sbin/olympus-netplan-pin-guard
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Install the guard timer
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/olympus-netplan-pin-guard.timer
+            content: |
+              # Managed by Ansible (baseline role, netplan-pin.yml).
+              [Unit]
+              Description=Check the netplan NIC pin after boot
+
+              [Timer]
+              OnBootSec={{ baseline_netplan_pin_guard_delay }}
+              AccuracySec=1s
+
+              [Install]
+              WantedBy=timers.target
+            owner: root
+            group: root
+            mode: "0644"
+
+        # Enabled, not started: it runs at the next boot.
+        - name: Enable the guard timer for the next boot
+          ansible.builtin.systemd:
+            name: olympus-netplan-pin-guard.timer
+            enabled: true
+            daemon_reload: true
+          when: not ansible_check_mode
+
+        - name: Record the expected node address
+          ansible.builtin.copy:
+            dest: /var/lib/olympus-netplan-pin/node-ip
+            content: "{{ k3s_node_ip }}\n"
+            owner: root
+            group: root
+            mode: "0600"
+
+        - name: Arm the guard for the boot after this one
+          ansible.builtin.shell:
+            cmd: umask 077 && cat /proc/sys/kernel/random/boot_id > /var/lib/olympus-netplan-pin/armed
+          changed_when: true
+
+    # Last, so a failure above leaves the host without the pin. No diff: it
+    # would print the MAC.
+    - name: Write the pin (takes effect at the next reboot)
+      ansible.builtin.copy:
+        dest: /etc/netplan/60-k3s-lan-nic.yaml
+        content: "{{ _pin_content }}"
+        owner: root
+        group: root
+        mode: "0600"
+      become: true
+      diff: false
+
+# After the reboot passed its gate (baseline_netplan_pin_guard_state: absent),
+# or to undo the pin (baseline_netplan_pin_state: absent; effective at the next
+# reboot when the host already booted with it).
+- name: Remove the pin
+  ansible.builtin.file:
+    path: /etc/netplan/60-k3s-lan-nic.yaml
+    state: absent
+  become: true
+  when: baseline_netplan_pin_state == 'absent'
+
+- name: Remove the guard
+  when: baseline_netplan_pin_state == 'absent' or baseline_netplan_pin_guard_state == 'absent'
+  become: true
+  block:
+    - name: Look for an armed guard
+      ansible.builtin.stat:
+        path: /var/lib/olympus-netplan-pin/armed
+      register: _pin_armed
+
+    - name: The guard disarmed itself after the reboot (or the pin is being removed)
+      ansible.builtin.assert:
+        that: baseline_netplan_pin_state == 'absent' or not _pin_armed.stat.exists
+        fail_msg: >-
+          The guard is still armed on {{ inventory_hostname }}: the host has not rebooted with the pin, or
+          the guard has not run yet. Wait for it, or set baseline_netplan_pin_state=absent to undo the pin.
+        quiet: true
+
+    - name: Disarm the guard
+      ansible.builtin.file:
+        path: /var/lib/olympus-netplan-pin/armed
+        state: absent
+
+    - name: Look for the guard timer
+      ansible.builtin.stat:
+        path: /etc/systemd/system/olympus-netplan-pin-guard.timer
+      register: _pin_timer
+
+    - name: Disable the guard timer
+      ansible.builtin.systemd:
+        name: olympus-netplan-pin-guard.timer
+        enabled: false
+        state: stopped
+      when: _pin_timer.stat.exists
+
+    - name: Remove the guard files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/olympus-netplan-pin-guard.timer
+        - /etc/systemd/system/olympus-netplan-pin-guard.service
+        - /usr/local/sbin/olympus-netplan-pin-guard
+        - /var/lib/olympus-netplan-pin
+
+    # Also re-renders /run/systemd/network from the remaining netplan files
+    # (netplan is a systemd generator); networkd is not touched.
+    - name: Reload the systemd units
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: _pin_timer.stat.exists

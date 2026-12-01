@@ -1,0 +1,38 @@
+---
+# Pin netplan's `id0` to the active LAN NIC on ONE compute_hub onode
+# (olympus-infra#63; roles/baseline/tasks/netplan-pin.yml). Both NICs match the
+# hand-managed `en*` entry today. Takes effect at the next reboot only: this play never
+# restarts k3s, never runs `netplan apply`/`try` and never reloads or restarts
+# systemd-networkd. Needs no secrets.
+#
+# Per node, canary first and the cluster-init node last, from olympus-infra:
+#   1. scripts/k3s-health-gate.sh passes; no package run is active on the node;
+#   2. --check --diff, then for real:
+#        ansible-playbook -i inventory/olympus.yml playbooks/push/k3s-netplan-pin.yml --limit <node> --check --diff
+#        ansible-playbook -i inventory/olympus.yml playbooks/push/k3s-netplan-pin.yml --limit <node>
+#   3. reboot it straight away through the cluster-aware saga (`atlas fleet reboot <node> --wait`);
+#      do not leave a written pin waiting: a networkd restart would apply it live;
+#   4. the guard disarms itself when the node address is back, or removes the pin and
+#      reboots once when it is not;
+#   5. scripts/k3s-health-gate.sh passes again, then remove the guard:
+#        ... --limit <node> -e baseline_netplan_pin_guard_state=absent
+# Undo: ... --limit <node> -e baseline_netplan_pin_state=absent, then a planned reboot.
+
+- name: Pin netplan to the LAN NIC
+  hosts: compute_hub
+  gather_facts: true
+  serial: 1
+  max_fail_percentage: 0
+
+  pre_tasks:
+    - name: One node per run
+      ansible.builtin.assert:
+        that: ansible_play_hosts_all | length == 1
+        fail_msg: "Pass --limit <node>: this play changes one node per run."
+        quiet: true
+
+  tasks:
+    - name: Pin netplan to the LAN NIC
+      ansible.builtin.import_role:
+        name: baseline
+        tasks_from: netplan-pin.yml

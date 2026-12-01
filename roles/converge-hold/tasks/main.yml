@@ -1,0 +1,69 @@
+---
+# converge_hold_state: present
+#   1. the host's atlas must honour the hold (converge_hold_min_atlas_version);
+#   2. write /etc/atlas/converge-hold (root 0644);
+#   3. wait until no converge run is active and no risky-apply window is armed.
+# converge_hold_state: absent
+#   remove the marker and restart the atlas agent, so Hermes re-sends a
+#   delivery the hold refused (the agent's timer also retries within 30 min).
+# The helper ignores a marker older than 6 hours, so a play that dies leaves
+# the host held for at most that long.
+
+- name: Read the atlas version
+  ansible.builtin.command:
+    argv: [/usr/local/bin/atlas, --version]
+  register: _converge_hold_atlas
+  changed_when: false
+  check_mode: false
+  when: converge_hold_state == 'present'
+
+- name: The atlas helper honours the converge hold
+  vars:
+    _v: "{{ _converge_hold_atlas.stdout | regex_search('[0-9]+\\.[0-9]+\\.[0-9]+') | default('0.0.0', true) }}"
+  ansible.builtin.assert:
+    that:
+      - _v is version(converge_hold_min_atlas_version, '>=')
+    fail_msg: >-
+      atlas {{ _v }} on {{ inventory_hostname }} ignores /etc/atlas/converge-hold (needs
+      {{ converge_hold_min_atlas_version }} or later); update atlas first.
+  when: converge_hold_state == 'present'
+
+- name: Hold converge
+  ansible.builtin.copy:
+    dest: /etc/atlas/converge-hold
+    content: "{{ converge_hold_reason }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: converge_hold_state == 'present'
+
+- name: Wait for any converge run and armed risky window to finish
+  ansible.builtin.shell: |
+    set -o pipefail
+    systemctl is-active --quiet atlas-converge.service && echo running && exit 0
+    systemctl is-active --quiet atlas-converge-revert.timer && echo armed && exit 0
+    echo idle
+  args:
+    executable: /bin/bash
+  register: _converge_hold_busy
+  until: _converge_hold_busy.stdout == 'idle'
+  retries: "{{ converge_hold_wait_retries }}"
+  delay: "{{ converge_hold_wait_delay }}"
+  changed_when: false
+  check_mode: false
+  when: converge_hold_state == 'present'
+
+- name: Lift the converge hold
+  ansible.builtin.file:
+    path: /etc/atlas/converge-hold
+    state: absent
+  register: _converge_hold_lifted
+  when: converge_hold_state == 'absent'
+
+- name: Restart the atlas agent so a held delivery is re-sent
+  ansible.builtin.systemd_service:
+    name: atlas.service
+    state: restarted
+  when:
+    - converge_hold_state == 'absent'
+    - _converge_hold_lifted is changed

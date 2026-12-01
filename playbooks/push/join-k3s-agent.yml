@@ -229,8 +229,18 @@
         - _operator_confirm.user_input | default('') | trim | lower != 'yes'
       tags: [pre-check]
 
-  roles:
-    - role: k3s
+  tasks:
+    - name: Hold atlas converge on this host for the join (olympus-sdk#1240)
+      ansible.builtin.import_role:
+        name: converge-hold
+      vars:
+        converge_hold_state: present
+        converge_hold_reason: "join-k3s-agent"
+      tags: [k3s]
+
+    - name: Install k3s as an agent
+      ansible.builtin.import_role:
+        name: k3s
       tags: [k3s]
 
   post_tasks:
@@ -277,6 +287,14 @@
       when: not ansible_check_mode
       tags: [verify]
 
+    - name: Lift the converge hold (olympus-sdk#1240)
+      ansible.builtin.import_role:
+        name: converge-hold
+      vars:
+        converge_hold_state: absent
+      when: not ansible_check_mode
+      tags: [verify]
+
     - name: Print join result
       ansible.builtin.debug:
         msg:
@@ -284,5 +302,7 @@
           - "Next: scripts/k3s-health-gate.sh with EXPECTED_NODE_COUNT raised by one (see the runbook)."
           - "Rollback: kubectl drain {{ inventory_hostname }} --ignore-daemonsets --delete-emptydir-data,"
           - "  kubectl delete node {{ inventory_hostname }}, then /usr/local/bin/k3s-agent-uninstall.sh on the VM."
+          - "If the play stopped before this point, atlas converge stays held on the VM (at most 6 h):"
+          - "  sudo rm -f /etc/atlas/converge-hold && sudo systemctl restart atlas"
       when: not ansible_check_mode
       tags: [verify]

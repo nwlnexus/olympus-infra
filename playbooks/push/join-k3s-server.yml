@@ -36,6 +36,11 @@
 #
 # Any failure stops the play. If the join itself fails, the play prints the rollback
 # (delete the node, remove a lingering etcd member, k3s-uninstall.sh on THIS node).
+#
+# atlas converge is held on the joining node (/etc/atlas/converge-hold, role
+# converge-hold, olympus-sdk#1240) from just before the install until the
+# after-join health gate passes; a failed join leaves it held (the helper ignores
+# the marker after 6 h) and the rollback lifts it.
 
 - name: Join a k3s HA server (embedded etcd)
   hosts: agent_services
@@ -459,6 +464,13 @@
   tasks:
     - name: Join and verify
       block:
+        - name: Hold atlas converge on this host for the join (olympus-sdk#1240)
+          ansible.builtin.include_role:
+            name: converge-hold
+          vars:
+            converge_hold_state: present
+            converge_hold_reason: "join-k3s-server"
+
         - name: Install k3s as a joining HA server
           ansible.builtin.include_role:
             name: k3s
@@ -610,6 +622,13 @@
             var: _gate_after.stdout_lines
           when: _gate_after.stdout_lines is defined
 
+        - name: Lift the converge hold (olympus-sdk#1240)
+          ansible.builtin.include_role:
+            name: converge-hold
+          vars:
+            converge_hold_state: absent
+          when: not ansible_check_mode
+
         - name: Joined
           ansible.builtin.debug:
             msg:
@@ -635,6 +654,8 @@
               - '     ssh ansible@{{ hostvars[_ref].ansible_host }} "{{ _ec }} -d ''{\"ID\": \"<id>\"}'' https://127.0.0.1:2382/v3/cluster/member/remove"'
               - "  3. ssh ansible@{{ ansible_host }} 'sudo -n /usr/local/bin/k3s-uninstall.sh'"
               - "  4. scripts/k3s-health-gate.sh (K3S_GATE_STAGE={{ _members_before | length }}-servers) must pass."
+              - "  5. atlas converge is held on this node until (at most 6 h):"
+              - "     ssh ansible@{{ ansible_host }} 'sudo -n rm -f /etc/atlas/converge-hold && sudo -n systemctl restart atlas'"
 
         - name: Stop
           ansible.builtin.fail:

@@ -84,6 +84,13 @@
         - _operator_confirm.user_input | default('') | trim | lower != 'yes'
       tags: [pre-check]
 
+    - name: Hold atlas converge on this host for the join (olympus-sdk#1240)
+      ansible.builtin.include_role:
+        name: converge-hold
+      vars:
+        converge_hold_state: present
+        converge_hold_reason: "join-naraka-agent"
+
     - name: Drain and delete all workloads from management-hub k3s cluster
       ansible.builtin.shell: |
         k3s kubectl drain naraka-01 \
@@ -144,6 +151,13 @@
       delegate_facts: false
       register: _node_labels
       changed_when: false
+      tags: [verify]
+
+    - name: Lift the converge hold (olympus-sdk#1240)
+      ansible.builtin.include_role:
+        name: converge-hold
+      vars:
+        converge_hold_state: absent
       tags: [verify]
 
     - name: Print join result

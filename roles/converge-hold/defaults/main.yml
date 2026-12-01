@@ -1,0 +1,13 @@
+---
+# Hold or lift atlas converge on a host while a push playbook changes it
+# (olympus-sdk#1240). The atlas root helper refuses every converge run while
+# /etc/atlas/converge-hold exists and is younger than 6 hours.
+converge_hold_state: present
+# Free text written into the marker (which play holds it).
+converge_hold_reason: "push playbook"
+# The first atlas release whose helper honours the marker. An older helper
+# ignores it, so holding such a host fails instead of pretending.
+converge_hold_min_atlas_version: "0.129.0"
+# How long to wait for a converge run (or an armed risky window) to finish.
+converge_hold_wait_retries: 60
+converge_hold_wait_delay: 10

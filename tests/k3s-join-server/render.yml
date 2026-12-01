@@ -54,6 +54,29 @@
           - "'cloudflared_k8s_state' not in gv_agent_services"
           - "'k3s_kubeconfig_op_item' not in gv_agent_services"
 
+    - name: The join reads the cluster token on the controller, never a token file on the target
+      vars:
+        _play: "{{ lookup('ansible.builtin.file', repo ~ '/playbooks/push/join-k3s-server.yml') }}"
+        _token_tasks: "{{ lookup('ansible.builtin.file', repo ~ '/roles/k3s/tasks/token.yml') | from_yaml }}"
+        _read: "{{ _token_tasks | selectattr('name', 'search', 'Read k3s cluster token') | first }}"
+        _linux: "{{ lookup('ansible.builtin.file', repo ~ '/roles/k3s/tasks/linux.yml') }}"
+      ansible.builtin.assert:
+        that:
+          # no task in the play slurps or stats a token file, or hands a token to the role
+          - _play is not search('slurp:\\s*\\n\\s*src:[^\\n]*(?i:token|/etc/olympus)')
+          - _play is not search('op-service-account-token')
+          - _play is not search('_op_env')
+          - _play is not search('OP_SERVICE_ACCOUNT_TOKEN:')
+          # the k3s role reads the token once, on the controller, no_log, also in --check
+          - _read['ansible.builtin.command'].argv[:2] == ['op', 'read']
+          - _read.delegate_to == 'localhost'
+          - not _read.become
+          - _read.run_once and _read.no_log and not _read.check_mode
+          - "'environment' not in _read or 'OP_SERVICE_ACCOUNT_TOKEN' not in _read.environment"
+          - "'import_tasks: token.yml' in _linux"
+          - _linux is not search('op read')
+        quiet: true
+
     - name: Create the output directory
       ansible.builtin.file:
         path: "{{ out_dir }}"

@@ -80,19 +80,23 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Offline test (op-cache)
+      - name: Offline test (controller-op)
         run: |
           set -euo pipefail
-          # olympus-sdk#1039: the cached `op read` against a fake `op` (no network, no token): fresh cache means
-          # no request, a failed read keeps the cached value, and it works under 1Password Connect; plus static
-          # checks that the SSH key and ddclient token reads go through the cache.
-          ansible-playbook -i tests/op-cache/inventory.yml tests/op-cache/render.yml
+          # olympus-sdk#343: hosts hold no 1Password token or `op` CLI; every read runs on the controller. The
+          # k3s and ddclient token reads run against a fake `op` (no network, no token), which must be first on
+          # the PATH of ansible-playbook itself (controller reads use the controller's PATH): one read for all
+          # hosts, also in --check, and a failed read fails the run. tests/controller-op/scan.py then checks
+          # every role and playbook: no token file, no host-side `op`, no 1Password CLI install.
+          PATH="$PWD/tests/controller-op/bin:$PATH" \
+            ansible-playbook -i tests/controller-op/inventory.yml tests/controller-op/render.yml
 
       - name: Offline render test (k3s-join-server)
         run: |
           set -euo pipefail
           # HW9 joining-server config (roles/k3s/templates/config-server-join.yaml.j2) and the
-          # agent_services vs compute_hub group-var consistency checks; renders under $RUNNER_TEMP.
+          # agent_services vs compute_hub group-var consistency checks; the join reads the cluster token
+          # on the controller, never a token file on the target (olympus-sdk#343); renders under $RUNNER_TEMP.
           ansible-playbook -i tests/k3s-join-server/inventory.yml tests/k3s-join-server/render.yml
 
       - name: Offline render test (k3s-join-agent)

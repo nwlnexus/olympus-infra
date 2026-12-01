@@ -4,7 +4,8 @@
 #   base  = origin/main's roles, converge_managed_roles unset
 #   empty = this tree, converge_managed_roles unset   -> must equal base (plus the two handover tasks
 #           and the ssh-access include, split out of ssh.yml, when base predates them; minus the
-#           ansible-pull logrotate tasks, removed in olympus-sdk#344, when base predates that)
+#           ansible-pull logrotate tasks, removed in olympus-sdk#344, when base predates that; and the SSH key
+#           read, moved from the host's op-cache to the controller in olympus-sdk#343)
 #   full  = this tree, every converge role listed     -> only the mapped tasks drop out
 # Needs podman. Nothing touches a real host.
 #
@@ -53,9 +54,9 @@ grep -E 'failed|handover' "$work/typo.txt" || true
 fail=0
 # Allowed differences: the handover tasks and the ssh-access include (present only when base predates them), and
 # the ansible-pull logrotate tasks and the include that named them (gone since olympus-sdk#344, so absent from this
-# tree and present in a base that predates that removal). Drop the allowances once base is a ref without them.
+# tree and present in a base that predates that removal), and the SSH key read tasks (olympus-sdk#343). Drop the allowances once base is a ref without them.
 unexpected=$(diff "$work/base.txt" "$work/empty.txt" | grep -E '^[<>]' \
-  | grep -c -v -E '^[<>] (ok|changed|skipped)\s+baseline : (Converge handover — |baseline — ansible account SSH access$|baseline — logrotate( for ansible-pull)?$|(Configure logrotate for ansible-pull logs|Remove ansible-pull logrotate config \(state=absent\))$)' || true)
+  | grep -c -v -E '^[<>] (ok|changed|skipped)\s+baseline : (Converge handover — |baseline — ansible account SSH access$|baseline — logrotate( for ansible-pull)?$|(Configure logrotate for ansible-pull logs|Remove ansible-pull logrotate config \(state=absent\))$|(Ansible SSH public key from 1Password \(cached on the host\)|Read the ansible SSH public key from 1Password \(controller, once\)|The 1Password value is an SSH public key)$)' || true)
 [ "$unexpected" = 0 ] || { echo "FAIL: base vs empty differs beyond the handover tasks"; fail=1; }
 for t in 'baseline — ansible account SSH access' 'Ensure ansible user .local/bin exists' 'Look for the duplicate cloud-init logrotate rules'; do
   grep -q -F "$t" "$work/full.txt" || { echo "FAIL: '$t' missing with every role listed"; fail=1; }

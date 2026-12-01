@@ -14,5 +14,3 @@
     - name: Include k3s role (check-mode render only)
       ansible.builtin.include_role:
         name: k3s
-      vars:
-        _op_env: {}

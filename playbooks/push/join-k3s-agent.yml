@@ -6,12 +6,14 @@
 # Only hosts in k3s_mac_agents, one per run (--limit is required). naraka-01 keeps its
 # own play (join-naraka-agent.yml); this one refuses it, and any k3s server.
 #
-# Prerequisites: playbooks/push/bootstrap-host.yml done on the VM (ansible user, op
-# token at /etc/olympus/op-service-account-token, op CLI, baseline with hardening and
-# the pod-bridge IPv6 drop, tailscale, atlas); k3s_node_ip set in
-# host_vars; scripts/k3s-health-gate.sh passes.
+# Prerequisites: playbooks/push/bootstrap-host.yml done on the VM (ansible user, baseline
+# with hardening and the pod-bridge IPv6 drop, tailscale, atlas); k3s_node_ip set in
+# host_vars; scripts/k3s-health-gate.sh passes. The VM holds no 1Password token or CLI: the
+# cluster token is read on the controller (`op` signed in as the owner) and reaches the VM
+# only in the no_log config.yaml.
 #
-# Run from olympus-infra on ai-agent-host (AP="uv tool run --from ansible-core ansible-playbook"):
+# Run from olympus-infra on ai-agent-host (AP="env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN
+# -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook"):
 #
 #   $AP -i inventory/olympus.yml playbooks/push/join-k3s-agent.yml --limit mmini-01-vm --check --diff
 #   $AP -i inventory/olympus.yml playbooks/push/join-k3s-agent.yml --limit mmini-01-vm
@@ -128,27 +130,19 @@
         timeout: 15
       tags: [pre-check]
 
-    - name: The op CLI and service-account token are on the target
-      ansible.builtin.stat:
-        path: "{{ item }}"
-      loop: [/usr/bin/op, /etc/olympus/op-service-account-token]
-      register: _op_files
-      failed_when: not _op_files.stat.exists
-      tags: [pre-check]
-
-    # The k3s role reads the cluster token with `environment: "{{ _op_env }}"`.
-    - name: Read the op service-account token
-      ansible.builtin.slurp:
-        src: /etc/olympus/op-service-account-token
-      register: _op_sat
-      no_log: true
-      tags: [pre-check]
-
-    - name: Set _op_env for the k3s role
-      ansible.builtin.set_fact:
-        _op_env:
-          OP_SERVICE_ACCOUNT_TOKEN: "{{ _op_sat.content | b64decode | trim }}"
-      no_log: true
+    # The k3s role reads the cluster token on the controller, with the owner's own `op` sign-in
+    # (olympus-sdk#343): the target holds no 1Password token or CLI. Fail here, before the etcd
+    # snapshot, when the controller's `op` is not signed in. `op whoami` prints no secret.
+    - name: The controller's op is signed in (the k3s role reads the cluster token there)
+      ansible.builtin.command:
+        argv: [op, whoami]
+      environment:
+        PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
       tags: [pre-check]
 
     # ── The target is bootstrapped (bootstrap-host.yml) ──────────────────────────

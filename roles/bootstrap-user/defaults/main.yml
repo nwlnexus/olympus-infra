@@ -15,15 +15,6 @@ bootstrap_creds_dest: /etc/olympus
 # Credential files to copy from bootstrap_creds_src → bootstrap_creds_dest
 # Note: cloudflare-api-token comes from a vault var now; add any extra files here
 # only if they don't have a vault var equivalent. Hosts hold no 1Password Connect
-# server credentials (1password-credentials.json, olympus-sdk#1002).
+# server credentials (1password-credentials.json, olympus-sdk#1002) and no 1Password
+# service-account token: atlas's own machine token is a host's only identity (olympus-sdk#343).
 bootstrap_cred_files: []
-
-# Hermes per-host token (issued via Atlas; stored in 1Password).
-# Empty by default — host opts in by setting hermes_token_op_item in host_vars,
-# e.g. "op://Dev/{{ inventory_hostname }}-hermes-token/credential".
-# When empty, the fetch task is a no-op so unconfigured hosts skip cleanly.
-hermes_token_op_item: ""
-hermes_token_dest: "/etc/olympus/hermes-token"
-hermes_token_mode: "0640"
-hermes_token_owner: "root"
-hermes_token_group: "ansible"

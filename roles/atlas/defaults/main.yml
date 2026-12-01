@@ -2,11 +2,7 @@
 atlas_state: present
 atlas_server: https://api.nwlnexus.io
 atlas_install_url: https://dl.nwlnexus.io/releases/atlas/install.sh
+# Hermes bootstrap key, read on the controller with the owner's `op` sign-in (never on the host).
 atlas_op_bootstrap_key_ref: "op://CI/hermes-secrets/bootstrap-key"
-# 1Password service-account token locations, checked in order. bootstrap-user and
-# playbooks/push/place-op-token.yml place it in /etc/olympus. The old image copy in
-# /opt/ansible-pull (olympus-sdk#1000) went with the ansible-pull teardown (olympus-sdk#344).
-atlas_op_token_files:
-  - /etc/olympus/op-service-account-token
 atlas_user: atlas
 atlas_home: /var/lib/atlas

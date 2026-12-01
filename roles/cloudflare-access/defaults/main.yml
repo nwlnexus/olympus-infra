@@ -24,8 +24,8 @@
 cloudflare_access_state: present
 
 # --- Cloudflare API token ---------------------------------------------------------------------------
-# Explicit override wins; otherwise the community.general.onepassword lookup (OP_SERVICE_ACCOUNT_TOKEN
-# in the environment, `op` on PATH), as in roles/cloudflared-k8s. A dedicated token, NOT the
+# Explicit override wins; otherwise the community.general.onepassword lookup (on the controller: `op` on
+# its PATH, signed in), as in roles/cloudflared-k8s. A dedicated token, NOT the
 # Tunnel + DNS token of cloudflared-k8s, with these permissions:
 #   Account  Access: Apps and Policies       Edit
 #   Account  Access: Service Tokens          Edit

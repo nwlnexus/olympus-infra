@@ -8,8 +8,8 @@ cloudflared_kubectl_become: "{{ ansible_facts['system'] != 'Darwin' }}"  # false
 cloudflared_tunnel_name: ""
 # --- Cloudflare API token resolution ---
 # Explicit override wins; otherwise read from 1Password via the
-# community.general.onepassword lookup (the pull wrapper exports
-# OP_SERVICE_ACCOUNT_TOKEN + puts `op` on PATH, so no extra plumbing). The
+# community.general.onepassword lookup, which runs on the controller (`op` on
+# its PATH, signed in as the owner; hosts hold no 1Password token). The
 # token must be a Bearer API token with Tunnel + DNS edit scope.
 cloudflared_api_token: ""
 cloudflared_cf_token_op_item: "cloudflare-account"
@@ -51,12 +51,12 @@ cloudflared_catch_all_service: "https://traefik.kube-system:443"
 # but the K8s Secret is created by ESO from the 1Password item below instead of
 # by Ansible. Pairs with cloudflared_skip_k8s_secret (defaults to the same).
 #
-# Fleet hosts never write the item (olympus-sdk#1000): on a host the role only reads
-# its tunnel-id and warns on drift. The `op` CLI writes it on the controller, with the
-# controller's own sign-in, when cloudflared_op_write is true
+# Every `op` call runs on the controller, with the controller's own sign-in (hosts hold no
+# 1Password token or CLI, olympus-sdk#343). Without cloudflared_op_write the role only reads
+# the item's tunnel-id and warns on drift; with it, it writes the item
 # (playbooks/push/cloudflared-op-sync.yml, owner-run).
 cloudflared_op_enabled: false
-# Write (create/update) the item. Never true in a pull: only the owner-run push sets it.
+# Write (create/update) the item. Only the owner-run push sets it.
 cloudflared_op_write: false
 # How the role runs `op`: the Connect variables are dropped (`op` refuses item
 # create/edit under Connect and answers only JSON there) and stdin is /dev/null (under

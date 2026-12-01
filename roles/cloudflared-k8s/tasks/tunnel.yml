@@ -107,7 +107,7 @@
 
 # GitOps mode: push credentials to 1Password so ESO can hydrate the in-cluster
 # Secret. Item create/edit has no lookup-plugin equivalent, so this uses the
-# `op` CLI (on PATH + OP_SERVICE_ACCOUNT_TOKEN exported by the pull wrapper).
+# `op` CLI on the controller (tasks/onepassword.yml delegates every call there).
 - name: Push tunnel credentials to 1Password
   ansible.builtin.include_tasks: onepassword.yml
   when:

@@ -12,9 +12,9 @@
 
 # --- CF API TOKEN RESOLUTION ---
 # Prefer an explicit override (push runs / CI); otherwise read from 1Password
-# with the community.general.onepassword lookup, which needs `op` on PATH and
-# OP_SERVICE_ACCOUNT_TOKEN (or an `op` sign-in) in the environment — same pattern as
-# roles/cloudflared and the tailscale lookups.
+# with the community.general.onepassword lookup, which runs on the controller and needs
+# `op` on its PATH, signed in as the owner — same pattern as roles/cloudflared and the
+# tailscale lookups. Hosts hold no 1Password token (olympus-sdk#343).
 - name: Resolve Cloudflare API token
   ansible.builtin.set_fact:
     cf_token: >-

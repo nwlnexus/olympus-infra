@@ -6,6 +6,5 @@ eso_namespace: external-secrets
 eso_kubeconfig_path: "{{ ansible_facts['env']['HOME'] }}/.kube/config"
 eso_kubectl_context: ""
 eso_kubectl_become: "{{ ansible_facts['system'] != 'Darwin' }}"
-# Pull-mode token sourcing — reads Connect token from 1Password if eso_connect_token is empty
-eso_op_token_file: /etc/olympus/op-service-account-token
+# Read on the controller from 1Password when eso_connect_token is empty
 eso_op_connect_token_ref: "op://Dev/nnb6nddmmfsuvn55ck6bwkx73q/credential"

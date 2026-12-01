@@ -17,7 +17,7 @@
 #                          (linux_csi_node.yml on the k3s nodes; olympus-sdk#345)
 #   ddclient            -> nothing in baseline: atlas converge manages the ddclient role's work
 #                          (/etc/ddclient.conf, the package and the service; olympus-sdk#1155).
-#                          Its 1Password token cache (op-cache) stays until removed by hand
+#                          (hosts hold no 1Password token or token cache, olympus-sdk#343)
 #   base-sysctl, motd, ansible-account -> nothing (no baseline counterpart: base-sysctl pins
 #                          kernel.*/fs.* keys in its own files, baseline_sysctls writes
 #                          90-olympus-baseline.conf; the ansible account is push-only bootstrap-user)
@@ -54,7 +54,8 @@
   tags: [always]
 
 # Credential directory traverse — ansible user must be able to read files
-# inside /etc/olympus (token files, etc.) without becoming root.
+# inside /etc/olympus without becoming root. Hosts hold no 1Password token there
+# (olympus-sdk converge spec §8.1).
 - name: Ensure ansible user can traverse /etc/olympus
   ansible.builtin.file:
     path: /etc/olympus
@@ -66,8 +67,8 @@
   when: baseline_state == "present"
   tags: [baseline, baseline-credentials]
 
-# op CLI next — SSH key fetch depends on it.
-- name: baseline — install 1Password CLI
+# No 1Password CLI on hosts (the SSH key is read on the controller): remove a leftover one.
+- name: baseline — no 1Password CLI on the host
   ansible.builtin.include_tasks: op-cli.yml
   tags: [baseline, baseline-op-cli]
 

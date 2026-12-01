@@ -19,15 +19,18 @@
     PATH: /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
   when: eso_bootstrap_state == 'present'
 
+# The token goes in on stdin (--from-file=token=/dev/stdin), never on the host's argv.
 - name: Seed ESO 1Password Connect token secret
   ansible.builtin.shell: |
     set -o pipefail
     {{ _eso_kubectl }} create secret generic eso-op-connect-token \
-      --from-literal=token={{ eso_connect_token }} \
+      --from-file=token=/dev/stdin \
       -n {{ eso_namespace }} \
       --dry-run=client -o yaml | {{ _eso_kubectl }} apply -f -
   args:
     executable: /bin/bash
+    stdin: "{{ eso_connect_token }}"
+    stdin_add_newline: false
   become: "{{ eso_kubectl_become }}"
   environment:
     KUBECONFIG: "{{ eso_kubeconfig_path }}"

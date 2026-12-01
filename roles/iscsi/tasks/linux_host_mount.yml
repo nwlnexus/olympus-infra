@@ -1,74 +1,60 @@
 # roles/iscsi/tasks/linux_host_mount.yml
 ---
 # ── 1Password credential resolution ─────────────────────────────────────────
-- name: Read 1Password service account token
-  ansible.builtin.slurp:
-    src: "{{ iscsi_op_token_file }}"
-  register: _iscsi_op_token
-  become: true
+# Read on the controller with the owner's own `op` sign-in (olympus-sdk#343): hosts hold no
+# 1Password token or CLI. check_mode: false so --check sees the values; never logged.
+# PATH is the controller's own.
+- name: Fetch iSCSI storage address from 1Password (controller)
+  ansible.builtin.command:
+    argv: [op, read, "op://Dev/{{ iscsi_op_item }}/storageAddress"]
+  environment:
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
+  register: _iscsi_op_portal
+  delegate_to: localhost
+  become: false
   no_log: true
-  failed_when: false
+  changed_when: false
+  check_mode: false
   when: iscsi_op_item | length > 0
 
-- name: Fetch iSCSI storage address from 1Password
+- name: Fetch iSCSI target IQN from 1Password (controller)
   ansible.builtin.command:
-    argv:
-      - op
-      - read
-      - "op://Dev/{{ iscsi_op_item }}/storageAddress"
+    argv: [op, read, "op://Dev/{{ iscsi_op_item }}/iqn"]
   environment:
-    OP_SERVICE_ACCOUNT_TOKEN: "{{ _iscsi_op_token.content | b64decode | trim }}"
-  register: _iscsi_op_portal
-  changed_when: false
-  no_log: true
-  when:
-    - iscsi_op_item | length > 0
-    - _iscsi_op_token.content is defined
-
-- name: Fetch iSCSI target IQN from 1Password
-  ansible.builtin.command:
-    argv:
-      - op
-      - read
-      - "op://Dev/{{ iscsi_op_item }}/iqn"
-  environment:
-    OP_SERVICE_ACCOUNT_TOKEN: "{{ _iscsi_op_token.content | b64decode | trim }}"
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _iscsi_op_iqn
-  changed_when: false
+  delegate_to: localhost
+  become: false
   no_log: true
-  when:
-    - iscsi_op_item | length > 0
-    - _iscsi_op_token.content is defined
+  changed_when: false
+  check_mode: false
+  when: iscsi_op_item | length > 0
 
-- name: Fetch iSCSI CHAP username from 1Password
+- name: Fetch iSCSI CHAP username from 1Password (controller)
   ansible.builtin.command:
-    argv:
-      - op
-      - read
-      - "op://Dev/{{ iscsi_op_item }}/chapInitiatorUsername"
+    argv: [op, read, "op://Dev/{{ iscsi_op_item }}/chapInitiatorUsername"]
   environment:
-    OP_SERVICE_ACCOUNT_TOKEN: "{{ _iscsi_op_token.content | b64decode | trim }}"
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _iscsi_op_chap_user
-  changed_when: false
+  delegate_to: localhost
+  become: false
   no_log: true
-  when:
-    - iscsi_op_item | length > 0
-    - _iscsi_op_token.content is defined
+  changed_when: false
+  check_mode: false
+  when: iscsi_op_item | length > 0
 
-- name: Fetch iSCSI CHAP password from 1Password
+- name: Fetch iSCSI CHAP password from 1Password (controller)
   ansible.builtin.command:
-    argv:
-      - op
-      - read
-      - "op://Dev/{{ iscsi_op_item }}/chapInitiatorPassword"
+    argv: [op, read, "op://Dev/{{ iscsi_op_item }}/chapInitiatorPassword"]
   environment:
-    OP_SERVICE_ACCOUNT_TOKEN: "{{ _iscsi_op_token.content | b64decode | trim }}"
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _iscsi_op_chap_password
-  changed_when: false
+  delegate_to: localhost
+  become: false
   no_log: true
-  when:
-    - iscsi_op_item | length > 0
-    - _iscsi_op_token.content is defined
+  changed_when: false
+  check_mode: false
+  when: iscsi_op_item | length > 0
 
 - name: Override iSCSI vars from 1Password values
   ansible.builtin.set_fact:
@@ -77,9 +63,7 @@
     iscsi_chap_user: "{{ _iscsi_op_chap_user.stdout | trim }}"
     iscsi_chap_password: "{{ _iscsi_op_chap_password.stdout | trim }}"
   no_log: true
-  when:
-    - iscsi_op_item | length > 0
-    - _iscsi_op_token.content is defined
+  when: iscsi_op_item | length > 0
 
 # ── Existing tasks follow ────────────────────────────────────────────────────
 - name: Set deterministic iSCSI initiator name

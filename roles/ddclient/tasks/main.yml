@@ -57,46 +57,8 @@
 
 # --- PRESENT ---
 
-# Resolve CF token: vault var takes precedence over op read (for push-mode compat)
-- name: Use vault-provided Cloudflare token
-  ansible.builtin.set_fact:
-    _ddclient_cf_token: "{{ ddclient_cf_api_token }}"
-  no_log: true
-  when:
-    - _ddclient_state == 'present'
-    - ddclient_cf_api_token != ""
-
-# Pull mode: read from 1Password at most once a day, cached on the host (roles/op-cache,
-# root-only under /var/lib/olympus/op-cache); an hourly read on every host spent the account-wide
-# service-account budget (olympus-sdk#1039). On a failed read the cached token is used; with
-# nothing cached ddclient keeps its running config and this run skips configuring it. After a
-# token rotation, delete /var/lib/olympus/op-cache/ddclient-cloudflare-token to pick it up at once.
-- name: Cloudflare token from 1Password (pull-mode, cached on the host)
-  ansible.builtin.include_role:
-    name: op-cache
-  vars:
-    op_cache_name: ddclient-cloudflare-token
-    op_cache_ref: "{{ ddclient_cf_token_op_ref }}"
-    op_cache_token_file: /etc/olympus/op-service-account-token
-  when:
-    - _ddclient_state == 'present'
-    - ddclient_cf_api_token == ""
-
-- name: Set token fact from 1Password read
-  ansible.builtin.set_fact:
-    _ddclient_cf_token: "{{ op_cache_value }}"
-  no_log: true
-  when:
-    - _ddclient_state == 'present'
-    - ddclient_cf_api_token == ""
-    - op_cache_value | default('') | trim != ''
-
-- name: Skip ddclient setup — no Cloudflare token available
-  ansible.builtin.debug:
-    msg: "ddclient skipped: no CF token (set ddclient_cf_api_token or configure op service account)"
-  when:
-    - _ddclient_state == 'present'
-    - _ddclient_cf_token | default('') == ''
+- name: ddclient — Cloudflare token (variable, or 1Password on the controller)
+  ansible.builtin.import_tasks: token.yml
 
 # Skip the rest of this role with a `when` on a static import, not `meta: end_host`
 # / `end_play`: those end the whole play for the host, so every later role in

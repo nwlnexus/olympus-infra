@@ -1,0 +1,45 @@
+---
+# The k3s cluster token, read from 1Password on the controller with the owner's own `op` sign-in
+# (olympus-sdk#343): hosts hold no 1Password token or CLI. The token is cluster-wide, so it is read
+# once per run; it reaches the host only inside the no_log config.yaml task. check_mode: false so
+# --check renders the config. PATH is the controller's own.
+- name: Initialise k3s token fact (default empty)
+  ansible.builtin.set_fact:
+    _k3s_token: ""
+
+- name: Read k3s cluster token from 1Password (controller, once)
+  ansible.builtin.command:
+    argv: [op, read, "{{ k3s_token_op_ref }}"]
+  environment:
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
+  register: _k3s_token_raw
+  delegate_to: localhost
+  become: false
+  run_once: true
+  no_log: true
+  changed_when: false
+  check_mode: false
+  when:
+    - _k3s_state == 'present'
+    - (k3s_ha | default(false)) or (k3s_agent | default(false))
+    - k3s_token_op_ref | default('') != ''
+
+- name: Set k3s token fact
+  ansible.builtin.set_fact:
+    _k3s_token: "{{ _k3s_token_raw.stdout | trim }}"
+  no_log: true
+  when:
+    - _k3s_state == 'present'
+    - (k3s_ha | default(false)) or (k3s_agent | default(false))
+    - _k3s_token_raw is defined
+    - _k3s_token_raw is not skipped
+
+- name: The k3s cluster token is not empty
+  ansible.builtin.assert:
+    that: _k3s_token | length > 0
+    fail_msg: "{{ k3s_token_op_ref }} could not be read on the controller (is `op` signed in?)."
+    quiet: true
+  when:
+    - _k3s_state == 'present'
+    - (k3s_ha | default(false)) or (k3s_agent | default(false))
+    - k3s_token_op_ref | default('') != ''

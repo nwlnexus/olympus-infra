@@ -56,7 +56,8 @@ fail=0
 # the ansible-pull logrotate tasks and the include that named them (gone since olympus-sdk#344, so absent from this
 # tree and present in a base that predates that removal), and the SSH key read tasks (olympus-sdk#343). Drop the allowances once base is a ref without them.
 unexpected=$(diff "$work/base.txt" "$work/empty.txt" | grep -E '^[<>]' \
-  | grep -c -v -E '^[<>] (ok|changed|skipped)\s+baseline : (Converge handover — |baseline — ansible account SSH access$|baseline — logrotate( for ansible-pull)?$|(Configure logrotate for ansible-pull logs|Remove ansible-pull logrotate config \(state=absent\))$|(Ansible SSH public key from 1Password \(cached on the host\)|Read the ansible SSH public key from 1Password \(controller, once\)|The 1Password value is an SSH public key)$)' || true)
+  | grep -v -E '^< skipped\s+Ansible SSH public key from 1Password \(cached on the host\)$' \
+  | grep -c -v -E '^[<>] (ok|changed|skipped)\s+baseline : (Converge handover — |baseline — ansible account SSH access$|baseline — logrotate( for ansible-pull)?$|(Configure logrotate for ansible-pull logs|Remove ansible-pull logrotate config \(state=absent\))$|(Read the ansible SSH public key from 1Password \(controller, once\)|The 1Password value is an SSH public key)$)' || true)
 [ "$unexpected" = 0 ] || { echo "FAIL: base vs empty differs beyond the handover tasks"; fail=1; }
 for t in 'baseline — ansible account SSH access' 'Ensure ansible user .local/bin exists' 'Look for the duplicate cloud-init logrotate rules'; do
   grep -q -F "$t" "$work/full.txt" || { echo "FAIL: '$t' missing with every role listed"; fail=1; }

@@ -7,11 +7,13 @@
 # The existing servers are only READ (etcd member list/status, config keys, kubectl),
 # except for one `k3s etcd-snapshot save` on the reference server before the join.
 #
-# Prerequisites: bootstrap-host.yml phases A-C done on the node (ansible user, op
-# token at /etc/olympus/op-service-account-token, op CLI, tailnet, iscsi with its own
-# IQN, node-prereqs); scripts/k3s-health-gate.sh passes.
+# Prerequisites: bootstrap-host.yml phases A-C done on the node (ansible user, tailnet,
+# iscsi with its own IQN, node-prereqs); scripts/k3s-health-gate.sh passes. The node holds
+# no 1Password token or CLI: the cluster token is read on the controller (`op` signed in as
+# the owner) and reaches the node only in the no_log config.yaml.
 #
-# Run from olympus-infra on ai-agent-host (AP="uv tool run --from ansible-core ansible-playbook"):
+# Run from olympus-infra on ai-agent-host (AP="env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN
+# -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook"):
 #
 #   $AP -i inventory/olympus.yml playbooks/push/join-k3s-server.yml --limit onode-0636e4 \
 #     -e k3s_join_expected_members=3 --check --diff
@@ -115,26 +117,19 @@
         port: 6443
         timeout: 15
 
-    - name: The op CLI and service-account token are on the target
-      ansible.builtin.stat:
-        path: "{{ item }}"
-      loop: [/usr/bin/op, /etc/olympus/op-service-account-token]
-      register: _op_files
-      failed_when: not _op_files.stat.exists
-
-    # The k3s role reads the cluster token with `environment: "{{ _op_env }}"`, a var
-    # nothing else defines any more (removed in f304f23).
-    - name: Read the op service-account token
-      ansible.builtin.slurp:
-        src: /etc/olympus/op-service-account-token
-      register: _op_sat
-      no_log: true
-
-    - name: Set _op_env for the k3s role
-      ansible.builtin.set_fact:
-        _op_env:
-          OP_SERVICE_ACCOUNT_TOKEN: "{{ _op_sat.content | b64decode | trim }}"
-      no_log: true
+    # The k3s role reads the cluster token on the controller, with the owner's own `op` sign-in
+    # (olympus-sdk#343): the target holds no 1Password token or CLI. Fail here, before the etcd
+    # snapshot, when the controller's `op` is not signed in. `op whoami` prints no secret.
+    - name: The controller's op is signed in (the k3s role reads the cluster token there)
+      ansible.builtin.command:
+        argv: [op, whoami]
+      environment:
+        PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+      check_mode: false
 
     # ── The target is ready (bootstrap-host.yml phases A-C) ──────────────────────
     - name: Read the target's iSCSI initiator name

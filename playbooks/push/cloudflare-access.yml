@@ -12,7 +12,9 @@
 #     DNS zone of every other application; with the
 #     MCP portal on, also MCP Portals Edit, which the API calls "MCP Portals Write" and which covers both
 #     the portals and the servers endpoints).
-#   - OP_SERVICE_ACCOUNT_TOKEN exported and `op` on PATH (the account must be able to write vault Dev).
+#   - `op` on the controller's PATH, signed in as an account that can write vault Dev (your own
+#     `op signin`; run the commands below as `env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN
+#     -u OP_SERVICE_ACCOUNT_TOKEN ansible-playbook ...`). No host is involved.
 #   - The owner e-mail, passed on the command line (never committed: this repository is public).
 #
 # Dry run (reads everything, writes nothing, prints the plan):

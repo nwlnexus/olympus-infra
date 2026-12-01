@@ -1,9 +1,9 @@
 ---
 # Vars applied to every host.
 
-# SSH — ansible user authorized key, read from 1Password with `op read` and cached on
-# the host for a day (roles/op-cache, olympus-sdk#1039). The field name "public key"
-# is one argv element, so the space needs no quoting or encoding.
+# SSH — ansible user authorized key, read from 1Password with `op read` on the controller
+# (the owner's own sign-in; hosts hold no 1Password token, olympus-sdk#343). The field name
+# "public key" is one argv element, so the space needs no quoting or encoding.
 baseline_op_ssh_pubkey_item: "6hssesmhbntdyu3ris7ou44nzi"
 
 # k3s release for EVERY install path (servers and

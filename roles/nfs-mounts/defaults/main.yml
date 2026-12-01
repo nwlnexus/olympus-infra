@@ -1,3 +1,0 @@
----
-nfs_mounts: []
-nfs_mounts_op_token_file: /etc/olympus/op-service-account-token

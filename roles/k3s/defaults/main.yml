@@ -71,7 +71,7 @@ k3s_node_taints: []
 
 # --- etcd snapshots (HA servers) → off-box dir (e.g. a QNAP NFS mount) ---
 # Empty => k3s default (local /var/lib/rancher/k3s/server/db/snapshots).
-# The dir must already be mounted (handled by the nfs-mounts role / a prereq).
+# The dir must already be mounted (a prerequisite; this role does not mount it).
 k3s_etcd_snapshot_dir: ""
 k3s_etcd_snapshot_schedule: "0 */6 * * *"
 k3s_etcd_snapshot_retention: 20

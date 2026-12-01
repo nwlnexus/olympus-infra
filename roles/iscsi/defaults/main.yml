@@ -9,5 +9,5 @@ iscsi_mount_path: "/mnt/data"
 iscsi_filesystem: "ext4"
 iscsi_port: 3260
 iscsi_nfs_export: ""
+# 1Password item (vault Dev) with the host_mount target's fields, read on the controller.
 iscsi_op_item: ""
-iscsi_op_token_file: /etc/olympus/op-service-account-token

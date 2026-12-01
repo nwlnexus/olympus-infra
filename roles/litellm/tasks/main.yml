@@ -54,41 +54,31 @@
   failed_when: false
   when: litellm_state == "absent"
 
-# ── Secrets: `op read` on the host, authenticated by the service-account token every
-# host carries. No Connect host/token, nothing on a command line.
-# check_mode: false so --check can render the config; values are never logged.
-- name: Read the 1Password service-account token
-  ansible.builtin.slurp:
-    src: "{{ litellm_op_token_file }}"
-  register: _litellm_op_token
-  become: true
-  no_log: true
-  check_mode: false
-  when: litellm_state == "present"
-
-- name: Fetch LiteLLM master key from 1Password
+# ── Secrets: `op read` on the controller, with the owner's own `op` sign-in (olympus-sdk#343):
+# hosts hold no 1Password token or CLI. The keys reach the host only inside the rendered config
+# (mode 0600, no_log). check_mode: false so --check can render the config; values are never logged.
+# PATH is the controller's own (the serving play sets a Homebrew PATH for the target).
+- name: Fetch LiteLLM master key from 1Password (controller)
   ansible.builtin.command:
-    argv:
-      - "{{ litellm_op_bin }}"
-      - read
-      - "{{ litellm_master_key_op_ref }}"
+    argv: [op, read, "{{ litellm_master_key_op_ref }}"]
   environment:
-    OP_SERVICE_ACCOUNT_TOKEN: "{{ _litellm_op_token.content | b64decode | trim }}"
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _litellm_master_key
+  delegate_to: localhost
+  become: false
   no_log: true
   changed_when: false
   check_mode: false
   when: litellm_state == "present"
 
-- name: Fetch LiteLLM Anthropic API key from 1Password (coder-cloud)
+- name: Fetch LiteLLM Anthropic API key from 1Password (controller, coder-cloud)
   ansible.builtin.command:
-    argv:
-      - "{{ litellm_op_bin }}"
-      - read
-      - "{{ litellm_anthropic_key_op_ref }}"
+    argv: [op, read, "{{ litellm_anthropic_key_op_ref }}"]
   environment:
-    OP_SERVICE_ACCOUNT_TOKEN: "{{ _litellm_op_token.content | b64decode | trim }}"
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _litellm_anthropic_api_key
+  delegate_to: localhost
+  become: false
   no_log: true
   changed_when: false
   check_mode: false

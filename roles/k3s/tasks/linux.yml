@@ -5,12 +5,6 @@
 # HA mode is enabled when k3s_ha: true in host/group vars.
 # ============================================================================
 
-# ── Shared: initialise token fact to empty (overridden by 1Password task) ────
-# Prevents 'undefined variable' errors in check/render mode when op read is skipped.
-- name: Initialise k3s token fact (default empty)
-  ansible.builtin.set_fact:
-    _k3s_token: ""
-
 # ── Shared: kube-vip DaemonSet manifest (HA servers only) ────────────────────
 # Written BEFORE k3s installs so kube-vip starts with k3s on first boot.
 # Must run on ALL server nodes, with identical content (see kube-vip.yml).
@@ -18,29 +12,9 @@
   ansible.builtin.import_tasks: kube-vip.yml
   tags: [kube-vip]
 
-# ── HA: Read cluster token from 1Password ────────────────────────────────────
-
-- name: Read k3s cluster token from 1Password (HA)
-  ansible.builtin.command: "op read '{{ k3s_token_op_ref }}'"
-  register: _k3s_token_raw
-  no_log: true
-  changed_when: false
-  environment: "{{ _op_env }}"
-  when:
-    - _k3s_state == 'present'
-    - (k3s_ha | default(false)) or (k3s_agent | default(false))
-    - k3s_token_op_ref | default('') != ''
-
-- name: Set k3s token fact (HA)
-  ansible.builtin.set_fact:
-    _k3s_token: "{{ _k3s_token_raw.stdout | trim }}"
-  no_log: true
-  when:
-    - _k3s_state == 'present'
-    - (k3s_ha | default(false)) or (k3s_agent | default(false))
-    - _k3s_token_raw is defined
-    - _k3s_token_raw is not skipped
-    - _k3s_token_raw.rc == 0
+# ── HA / agent: cluster token, read on the controller (tasks/token.yml) ──────
+- name: k3s cluster token (controller-side 1Password read)
+  ansible.builtin.import_tasks: token.yml
 
 # ── HA: Dynamically resolve Tailscale FQDN for TLS SANs ─────────────────────
 # Adds the local node's Tailscale IP and MagicDNS FQDN to the SAN list.

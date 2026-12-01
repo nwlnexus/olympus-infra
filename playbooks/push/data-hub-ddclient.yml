@@ -4,14 +4,13 @@
 # data-hub (olympus-sdk#344); llama-server and the other serving roles run from
 # playbooks/data-services.yml. The running ddclient keeps its rendered config between runs.
 #
-# The Cloudflare token: with -e data_hub_ddclient_token_from_op=true it is read on the controller
-# from 1Password (needs `op` signed in there, as for the other push plays that read 1Password);
-# otherwise the role falls back to the host's own token cache (op-cache), and once the host's
-# 1Password token is gone it skips its configure tasks and leaves the running config alone.
+# The Cloudflare token is read on the controller from 1Password (roles/ddclient/tasks/token.yml), with
+# your own `op` sign-in; data-hub holds no 1Password token or CLI (olympus-sdk#343). It reaches the
+# host only inside the rendered ddclient.conf. -e ddclient_cf_api_token=... overrides the read.
 #
 # Run from olympus-infra:
-#   env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN ansible-playbook -i inventory/olympus.yml \
-#     playbooks/push/data-hub-ddclient.yml -e data_hub_ddclient_token_from_op=true --check --diff
+#   env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN ansible-playbook \
+#     -i inventory/olympus.yml playbooks/push/data-hub-ddclient.yml --check --diff
 #   (then the same without --check --diff)
 
 - name: ddclient on data-hub
@@ -20,11 +19,6 @@
   gather_facts: true
   environment:
     PATH: "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-
-  vars:
-    ddclient_cf_api_token: >-
-      {{ lookup('community.general.onepassword', 'dns-only-cf-token', field='credential', vault='Dev')
-         if (data_hub_ddclient_token_from_op | default(false) | bool) else '' }}
 
   roles:
     - role: ddclient

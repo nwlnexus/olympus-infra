@@ -62,11 +62,9 @@ litellm_coder_cloud_model: "anthropic/claude-sonnet-4-6"
 litellm_request_timeout: 600
 
 # ── Secrets ───────────────────────────────────────────────────────────────────
-# Read on the host with `op read`, authenticated by the 1Password service-account
-# token every host carries (/etc/olympus/op-service-account-token).
+# Read on the controller with `op read`, with the owner's own sign-in; hosts hold no
+# 1Password token or CLI (olympus-sdk#343).
 # Values are never logged and the rendered config is mode 0600.
-litellm_op_bin: /opt/homebrew/bin/op
-litellm_op_token_file: /etc/olympus/op-service-account-token
 litellm_master_key_op_ref: "op://Dev/litellm/master-key"
 litellm_anthropic_key_op_ref: "op://Dev/litellm/anthropic-api-key"
 # Populated at runtime from the refs above.

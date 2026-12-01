@@ -1,11 +1,10 @@
 ---
 # Shared vars for all compute-hub nodes (applied to group: compute_hub)
-# Secrets are read at runtime from 1Password via `op read` in playbook pre_tasks.
-# 1Password service account token (item: olympus-edge-service-account) must be on
-# each node at: /etc/olympus/op-service-account-token (playbooks/push/place-op-token.yml).
-# It is READ-ONLY (vaults Dev and CI): fleet hosts never write to 1Password (owner
-# decision 2026-11-17, olympus-sdk#1000). The two writers run on the controller,
-# owner-run: playbooks/push/export-kubeconfig.yml and playbooks/push/cloudflared-op-sync.yml.
+# Secrets are read at run time from 1Password on the controller, with the owner's own
+# `op` sign-in. Nodes hold no 1Password token, `op` CLI or token file (olympus-sdk#343):
+# atlas's machine token is a node's only identity. Fleet hosts never write to 1Password
+# (olympus-sdk#1000). The two writers run on the controller, owner-run:
+# playbooks/push/export-kubeconfig.yml and playbooks/push/cloudflared-op-sync.yml.
 
 ansible_user: ansible
 

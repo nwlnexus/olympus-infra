@@ -14,17 +14,19 @@ ARC runner scale set first) are scheduled there.
 1. The VM is up (Tart, bridged NIC on the .253 network) with a DHCP reservation. Set
    `k3s_node_ip` in `inventory/host_vars/<vm>.yml` and merge it. The play refuses to run
    while it is empty or not an address of the VM.
-2. Bootstrap the VM once (ansible user, op token, baseline with key-only ssh and the
-   `olympus-cni-ipv6-drop` unit, tailscale, atlas, ansible-pull). Dry run first, then for real;
-   the first run connects as the owner, see the header of `playbooks/push/bootstrap-host.yml`:
+2. Bootstrap the VM once (ansible user, baseline with key-only ssh and the
+   `olympus-cni-ipv6-drop` unit, tailscale, atlas). The VM never gets a 1Password token or the
+   `op` CLI: 1Password is read on the controller with the owner's own `op` sign-in
+   (olympus-sdk#343). Dry run first, then for real; the first run connects as the owner, see the
+   header of `playbooks/push/bootstrap-host.yml`:
 
    ```sh
-   uv tool run --from ansible-core ansible-playbook -i inventory/olympus.yml playbooks/push/bootstrap-host.yml --limit mmini-01-vm --tags baseline,tailscale,atlas,ansible-pull --check --diff
+   env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook -i inventory/olympus.yml playbooks/push/bootstrap-host.yml --limit mmini-01-vm --tags baseline,tailscale,atlas --check --diff
    ```
 
-3. atlas enrols with the shared bootstrap key (`atlas_op_bootstrap_key_ref`, read from
-   1Password with the service-account token already on the VM); there is no per-host key. If
-   enrolment is refused, issue one in Hermes and re-run `--tags atlas`.
+3. atlas enrols with the shared bootstrap key (`atlas_op_bootstrap_key_ref`, read on the
+   controller and passed to `atlas service install --bootstrap-key-file -` on stdin); there is no
+   per-host key. If enrolment is refused, issue one in Hermes and re-run `--tags atlas`.
 
 ## Join (owner runs it, from olympus-infra on ai-agent-host, one VM per run)
 

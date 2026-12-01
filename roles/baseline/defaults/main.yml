@@ -44,19 +44,11 @@ baseline_ssh_max_auth_tries: 3
 
 # 1Password — ansible user SSH public key
 # Set baseline_op_ssh_pubkey_item to the 1Password item ID to enable key provisioning.
-# Read with `op read op://<vault>/<item>/<field>` (the field name may hold spaces) through
-# roles/op-cache: at most once a day per host (olympus-sdk#1039).
-baseline_op_token_file: /etc/olympus/op-service-account-token
+# Read on the controller with `op read op://<vault>/<item>/<field>` (the field name may hold
+# spaces), with the owner's own sign-in; hosts hold no 1Password token or CLI (olympus-sdk#343).
 baseline_op_ssh_pubkey_item: ""          # 1Password item ID; empty = skip key provisioning
 baseline_op_ssh_pubkey_field: "public key"
 baseline_op_ssh_pubkey_vault: "Dev"
-
-# 1Password CLI install
-# Debian arch of the 1Password apt repo, from the host's facts: the Mac-mini VMs are arm64 (olympus-sdk#694).
-baseline_op_cli_arch: "{{ 'arm64' if ansible_facts['architecture'] in ['aarch64', 'arm64'] else 'amd64' }}"
-# 1Password CLI apt channel: "beta" (needed for 1Password Environments) or "stable".
-# The package is kept at the latest version in the chosen channel.
-baseline_op_cli_channel: beta
 
 # fail2ban
 baseline_fail2ban_bantime: "1h"

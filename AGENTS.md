@@ -37,7 +37,7 @@ olympus-infra/
 │   └── node-prereqs          # k3s node prerequisites
 ├── playbooks/
 │   ├── data-services.yml     # Push playbook for data-hub: data-services + llama-server
-│   └── push/                 # Push playbooks (bootstrap-host, join-k3s-*, place-op-token, k3s ops, Cloudflare)
+│   └── push/                 # Push playbooks (bootstrap-host, join-k3s-*, k3s ops, Cloudflare)
 └── inventory/
     ├── group_vars/           # Variables per group (all.yml, data_hub.yml, etc.)
     ├── host_vars/            # Variables per host

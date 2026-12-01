@@ -61,86 +61,70 @@
   become: true
   when: atlas_state == "present"
 
-# ── Registration ──────────────────────────────────────────────────────────────
-- name: Check atlas registration status
-  ansible.builtin.command:
-    cmd: /usr/local/bin/atlas status
+# ── Enrolment ─────────────────────────────────────────────────────────────────
+# A host is enrolled when the service user holds a machine token: the same check
+# `atlas service install` makes before it enrols. atlas's machine token is the host's only
+# identity: no 1Password token or `op` CLI on the host (olympus-sdk converge spec §8.1).
+- name: Check whether atlas is enrolled (machine token present)
+  ansible.builtin.stat:
+    path: "{{ atlas_home }}/.config/atlas/machine_token"
+  register: _atlas_machine_token
   become: true
-  become_user: "{{ atlas_user }}"
-  environment:
-    HOME: "{{ atlas_home }}"
-  register: _atlas_status
-  failed_when: false
-  changed_when: false
   when: atlas_state == "present"
 
-- name: Locate 1Password service account token
-  ansible.builtin.stat:
-    path: "{{ item }}"
-  loop: "{{ atlas_op_token_files }}"
-  register: _op_token_candidates
-  become: true
-  when:
-    - atlas_state == "present"
-    - _atlas_status.rc != 0
+- name: Note whether this host still needs enrolment
+  ansible.builtin.set_fact:
+    _atlas_needs_enrolment: "{{ atlas_state == 'present' and not (_atlas_machine_token.stat.exists | default(false)) }}"
 
-- name: Fail when atlas is unregistered and no 1Password token is present
-  ansible.builtin.fail:
-    msg: >-
-      atlas is not registered on {{ inventory_hostname }} and no 1Password
-      service-account token was found at any of {{ atlas_op_token_files | join(', ') }}.
-      Place the token (bootstrap-user role) or set atlas_state: absent.
-  when:
-    - atlas_state == "present"
-    - _atlas_status.rc != 0
-    - _op_token_candidates.results | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | list | length == 0
-
-- name: Read 1Password service account token
-  ansible.builtin.slurp:
-    src: "{{ (_op_token_candidates.results | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | first).item }}"
-  register: _op_token
-  no_log: true
-  become: true
-  when:
-    - atlas_state == "present"
-    - _atlas_status.rc != 0
-
-- name: Fetch atlas bootstrap key from 1Password
+# The bootstrap key is fleet-wide: read it once, on the controller, with the owner's own `op`
+# sign-in, and only when some host in the play still needs it. PATH is the controller's own (a
+# play-level PATH for the target must not hide the controller's `op`).
+- name: Read the Hermes bootstrap key from 1Password (controller, once)
   ansible.builtin.command:
-    argv:
-      - op
-      - read
-      - "{{ atlas_op_bootstrap_key_ref }}"
+    argv: [op, read, "{{ atlas_op_bootstrap_key_ref }}"]
   environment:
-    OP_SERVICE_ACCOUNT_TOKEN: "{{ _op_token.content | b64decode | trim }}"
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _atlas_bootstrap_key
-  changed_when: false
+  delegate_to: localhost
+  become: false
+  run_once: true
   no_log: true
-  when:
-    - atlas_state == "present"
-    - _atlas_status.rc != 0
+  changed_when: false
+  check_mode: false
+  when: >-
+    ansible_play_hosts | map('extract', hostvars) | selectattr('_atlas_needs_enrolment', 'defined')
+    | selectattr('_atlas_needs_enrolment') | list | length > 0
 
-- name: Register atlas with Hermes
+- name: The bootstrap key is not empty
+  ansible.builtin.assert:
+    that: _atlas_bootstrap_key.stdout | default('') | trim | length > 0
+    fail_msg: "{{ atlas_op_bootstrap_key_ref }} could not be read on the controller (is `op` signed in?)."
+    quiet: true
+  when: _atlas_needs_enrolment | bool
+
+# `atlas service install` (root) creates the atlas user if needed, enrols by running
+# `atlas setup` as that user with the key on stdin, then writes and starts its own units
+# (atlas.service, the updater, tmpfiles, the root helper). The key reaches the host only on
+# stdin: never on argv, never in a file. A failed enrolment aborts before the service starts.
+- name: Install the atlas service and enrol with Hermes (bootstrap key on stdin)
   ansible.builtin.command:
     argv:
       - /usr/local/bin/atlas
-      - setup
+      - service
+      - install
+      - --bootstrap-key-file
+      - "-"
       - --server
       - "{{ atlas_server }}"
-      - --bootstrap-key
-      - "{{ _atlas_bootstrap_key.stdout | trim }}"
+    stdin: "{{ _atlas_bootstrap_key.stdout | trim }}"
   become: true
-  become_user: "{{ atlas_user }}"
-  environment:
-    HOME: "{{ atlas_home }}"
   no_log: true
   changed_when: true
-  when:
-    - atlas_state == "present"
-    - _atlas_status.rc != 0
-    - _atlas_bootstrap_key.stdout is defined
+  when: _atlas_needs_enrolment | bool
 
 # ── Systemd units ─────────────────────────────────────────────────────────────
+# On a host enrolled above, `atlas service install` has already written every unit, so the
+# seed-only atlas.service copy below is a no-op and the updater copies match what atlas wrote.
 # atlas owns this unit after the first install: it rewrites it at update time (hardened
 # versions carry an "# atlas-managed vN" header and are never downgraded). Seed it only
 # when absent so an Ansible run cannot revert atlas's version (dueling writers).

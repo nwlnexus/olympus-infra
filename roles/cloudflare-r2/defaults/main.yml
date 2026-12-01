@@ -19,8 +19,8 @@ cloudflare_r2_bucket: "olympus-docs"
 cloudflare_r2_storage_class: "Standard"
 
 # --- Cloudflare API token used by this role -------------------------------------------------------------
-# Explicit override wins; otherwise the community.general.onepassword lookup (OP_SERVICE_ACCOUNT_TOKEN in the
-# environment, `op` on PATH). An account-owned token with:
+# Explicit override wins; otherwise the community.general.onepassword lookup (on the controller: `op` on its
+# PATH, signed in). An account-owned token with:
 #   Account  Workers R2 Storage   Edit   (buckets, their domains)
 #   Account  Account API Tokens   Edit   (create/roll the bucket-scoped token)
 # With no token resolvable the role warns and skips (never fails the play).

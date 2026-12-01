@@ -1,0 +1,44 @@
+---
+# The Cloudflare DNS-only token: ddclient_cf_api_token when set, otherwise read from 1Password on
+# the controller with the owner's own `op` sign-in (olympus-sdk#343): hosts hold no 1Password token,
+# CLI or token cache. The token is fleet-wide, so it is read once per run; it reaches the host only
+# inside the rendered ddclient.conf (no_log). check_mode: false so --check renders the config. PATH
+# is the controller's own (the data-hub play sets a Homebrew PATH for the target).
+- name: Use the Cloudflare token given as a variable
+  ansible.builtin.set_fact:
+    _ddclient_cf_token: "{{ ddclient_cf_api_token }}"
+  no_log: true
+  when:
+    - _ddclient_state == 'present'
+    - ddclient_cf_api_token != ""
+
+- name: Read the Cloudflare token from 1Password (controller, once)
+  ansible.builtin.command:
+    argv: [op, read, "{{ ddclient_cf_token_op_ref }}"]
+  environment:
+    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
+  register: _ddclient_cf_token_read
+  delegate_to: localhost
+  become: false
+  run_once: true
+  no_log: true
+  changed_when: false
+  check_mode: false
+  when:
+    - _ddclient_state == 'present'
+    - ddclient_cf_api_token == ""
+
+- name: Keep the Cloudflare token read from 1Password
+  ansible.builtin.set_fact:
+    _ddclient_cf_token: "{{ _ddclient_cf_token_read.stdout | trim }}"
+  no_log: true
+  when:
+    - _ddclient_state == 'present'
+    - ddclient_cf_api_token == ""
+
+- name: The Cloudflare token is not empty
+  ansible.builtin.assert:
+    that: _ddclient_cf_token | length > 0
+    fail_msg: "{{ ddclient_cf_token_op_ref }} read empty on the controller; ddclient is left as it is."
+    quiet: true
+  when: _ddclient_state == 'present'

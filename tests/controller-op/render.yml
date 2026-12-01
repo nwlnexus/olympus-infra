@@ -1,0 +1,232 @@
+---
+# Offline test of the controller-side 1Password reads (olympus-sdk#343): hosts hold no 1Password token,
+# `op` CLI or token file; every read runs on the controller with the owner's own sign-in. Uses a fake
+# `op` (tests/controller-op/bin/op): no network, no 1Password, no real token. Controller reads use the
+# controller's own PATH, so the fake must be first on the PATH of ansible-playbook itself:
+#
+#   PATH="$PWD/tests/controller-op/bin:$PATH" ansible-playbook -i tests/controller-op/inventory.yml \
+#     tests/controller-op/render.yml
+#
+# 1. roles/k3s/tasks/token.yml and roles/ddclient/tasks/token.yml, against two fake hosts in check mode:
+#    one `op read` on the controller for both hosts, the value lands in the role's fact, and a variable
+#    override skips the read. A failed read fails the run (no empty token is used).
+# 2. Static checks: atlas enrols with the key on stdin only; the join plays read no token on the host;
+#    the tailscale OAuth lookups run only after the drift check; and tests/controller-op/scan.py (every
+#    role and playbook: no token file, no host-side `op`, no 1Password CLI install).
+- name: Controller-side 1Password reads against a fake op
+  hosts: all
+  gather_facts: false
+  vars:
+    _fake_op: "{{ playbook_dir }}/bin/op"
+  tasks:
+    - name: The fake op is first on the controller PATH (the real one is never called)
+      ansible.builtin.assert:
+        that: lookup('ansible.builtin.pipe', 'readlink -f "$(command -v op)"') == (_fake_op | realpath)
+        fail_msg: >-
+          `op` resolves to {{ lookup('ansible.builtin.pipe', 'command -v op || true') }}; run with
+          PATH="{{ playbook_dir }}/bin:$PATH" (see the header).
+        quiet: true
+      run_once: true
+
+    - name: Make a temporary directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: controller-op
+      register: _tmp
+      run_once: true
+
+    - name: Set the test environment (merged with the tasks' own PATH)
+      ansible.builtin.set_fact:
+        _log: "{{ _tmp.path }}/op-calls.log"
+        _env:
+          FAKE_OP_LOG: "{{ _tmp.path }}/op-calls.log"
+          OP_CONNECT_HOST: ""
+          OP_CONNECT_TOKEN: ""
+
+    # 1. k3s cluster token: one read for both hosts, in check mode.
+    - name: "1: k3s token (check mode)"
+      environment: "{{ _env | combine({'FAKE_OP_VALUE': 'value-k3s'}) }}"
+      check_mode: true
+      block:
+        - name: "1: include roles/k3s/tasks/token.yml"
+          ansible.builtin.include_role:
+            name: k3s
+            tasks_from: token.yml
+          vars:
+            _k3s_state: present
+            k3s_ha: true
+            k3s_token_op_ref: "op://Dev/test-k3s/password"
+
+    - name: "1: one controller read, both hosts have the token"
+      vars:
+        _calls: "{{ lookup('ansible.builtin.file', _log).splitlines() }}"
+      ansible.builtin.assert:
+        that:
+          - _k3s_token == 'value-k3s'
+          - _calls | length == 1
+          - _calls[0] is search(' read op://Dev/test-k3s/password$')
+        fail_msg: "{{ _calls }}"
+        quiet: true
+
+    # 2. ddclient Cloudflare token: one read; a variable override reads nothing.
+    - name: "2: ddclient token (check mode)"
+      environment: "{{ _env | combine({'FAKE_OP_VALUE': 'value-dd'}) }}"
+      check_mode: true
+      block:
+        - name: "2: include roles/ddclient/tasks/token.yml"
+          ansible.builtin.include_role:
+            name: ddclient
+            tasks_from: token.yml
+          vars:
+            _ddclient_state: present
+            ddclient_cf_api_token: ""
+            ddclient_cf_token_op_ref: "op://Dev/test-dd/credential"
+
+    - name: "2: one more controller read, both hosts have the token"
+      vars:
+        _calls: "{{ lookup('ansible.builtin.file', _log).splitlines() }}"
+      ansible.builtin.assert:
+        that:
+          - _ddclient_cf_token == 'value-dd'
+          - _calls | length == 2
+          - _calls[1] is search(' read op://Dev/test-dd/credential$')
+        fail_msg: "{{ _calls }}"
+        quiet: true
+
+    - name: "2: ddclient token given as a variable"
+      environment: "{{ _env }}"
+      block:
+        - name: "2: include roles/ddclient/tasks/token.yml (override)"
+          ansible.builtin.include_role:
+            name: ddclient
+            tasks_from: token.yml
+          vars:
+            _ddclient_state: present
+            ddclient_cf_api_token: placeholder-not-a-token
+
+    - name: "2: the override is used and op is not called"
+      ansible.builtin.assert:
+        that:
+          - _ddclient_cf_token == 'placeholder-not-a-token'
+          - lookup('ansible.builtin.file', _log).splitlines() | length == 2
+        quiet: true
+
+    - name: Remove the temporary directory
+      ansible.builtin.file:
+        path: "{{ _tmp.path }}"
+        state: absent
+      run_once: true
+
+# 3. A failed read stops the run before any config is written. Its own one-host play: when a run_once
+# task fails several hosts, ansible-core 2.21 can exit 2 although the rescue handled every host.
+- name: A failed controller read fails the run
+  hosts: fake-host-1
+  gather_facts: false
+  tasks:
+    - name: Make a temporary directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: controller-op
+      register: _tmp3
+
+    - name: "3: k3s token read fails"
+      environment: "{{ {'FAKE_OP_LOG': _tmp3.path ~ '/op-calls.log', 'FAKE_OP_MODE': 'error'} }}"
+      check_mode: true
+      block:
+        - name: "3: include roles/k3s/tasks/token.yml"
+          ansible.builtin.include_role:
+            name: k3s
+            tasks_from: token.yml
+          vars:
+            _k3s_state: present
+            k3s_agent: true
+            k3s_token_op_ref: "op://Dev/test-k3s/password"
+        - name: "3: not reached"
+          ansible.builtin.set_fact:
+            _read_failed: false
+      rescue:
+        - name: "3: the failure was caught"
+          ansible.builtin.set_fact:
+            _read_failed: true
+
+    - name: "3: the run failed and no token is set"
+      ansible.builtin.assert:
+        that:
+          - _read_failed | bool
+          - _k3s_token == ''
+        quiet: true
+
+    - name: Remove the temporary directory
+      ansible.builtin.file:
+        path: "{{ _tmp3.path }}"
+        state: absent
+
+- name: Static checks (atlas enrolment, join plays, tailscale, every role and playbook)
+  hosts: all
+  gather_facts: false
+  run_once: true
+  vars:
+    _repo: "{{ playbook_dir }}/../.."
+    _atlas: "{{ lookup('ansible.builtin.file', _repo ~ '/roles/atlas/tasks/main.yml') | from_yaml }}"
+    _ts_linux: "{{ lookup('ansible.builtin.file', _repo ~ '/roles/tailscale/tasks/linux.yml') | from_yaml }}"
+    _mac_agents: "{{ lookup('ansible.builtin.file', _repo ~ '/inventory/group_vars/k3s_mac_agents.yml') | from_yaml }}"
+  tasks:
+    - name: atlas reads the bootstrap key on the controller and enrols with it on stdin only
+      vars:
+        _read: "{{ _atlas | selectattr('name', 'defined') | selectattr('name', 'search', 'Read the Hermes bootstrap key') | first }}"
+        _enrol: "{{ _atlas | selectattr('name', 'defined') | selectattr('name', 'search', 'enrol with Hermes') | first }}"
+        _argv: "{{ _enrol['ansible.builtin.command'].argv }}"
+      ansible.builtin.assert:
+        that:
+          - _read.delegate_to == 'localhost'
+          - not _read.become
+          - _read.no_log and _read.run_once and not _read.check_mode
+          - _read['ansible.builtin.command'].argv[:2] == ['op', 'read']
+          - _argv[:3] == ['/usr/local/bin/atlas', 'service', 'install']
+          - "'--bootstrap-key-file' in _argv and _argv[_argv.index('--bootstrap-key-file') + 1] == '-'"
+          - "'--bootstrap-key' not in _argv"
+          - _argv | select('search', 'bootstrap_key\\.stdout') | list | length == 0
+          - _enrol['ansible.builtin.command'].stdin is search('_atlas_bootstrap_key.stdout')
+          - _enrol.no_log
+          - _atlas | selectattr('ansible.builtin.slurp', 'defined') | list | length == 0
+        quiet: true
+
+    - name: The join plays read no token on the host
+      vars:
+        _play: "{{ lookup('ansible.builtin.file', _repo ~ '/playbooks/push/' ~ item) }}"
+      ansible.builtin.assert:
+        that:
+          - _play is not search('op-service-account-token')
+          - _play is not search('OP_SERVICE_ACCOUNT_TOKEN:')
+          - _play is not search('/usr/bin/op')
+          - _play is not search('_op_env')
+        quiet: true
+      loop: [join-k3s-server.yml, join-k3s-agent.yml, join-naraka-agent.yml, bootstrap-host.yml]
+
+    # The OAuth lookups (two `op` calls each) are evaluated only when a tailscale API call follows.
+    - name: Tailscale evaluates the OAuth lookups only after the drift check
+      vars:
+        _ts_task: "{{ _ts_linux | selectattr('name', 'defined') | selectattr('name', 'equalto', 'Get OAuth token for device updates') | first }}"
+      ansible.builtin.assert:
+        that:
+          - (_ts_task.when | map('string') | list).index(_ts_task.when | map('string') | select('search', 'ts_tags_current') | first)
+            < (_ts_task.when | map('string') | list).index(_ts_task.when | map('string') | select('search', 'tailscale_oauth_client_id') | first)
+        quiet: true
+
+    - name: Mac-agent VMs set tailscale_hostname (an empty one is "drift" in every run)
+      ansible.builtin.assert:
+        that: _mac_agents.tailscale_hostname is defined and _mac_agents.tailscale_hostname | length > 0
+        quiet: true
+
+    - name: Scan every role and playbook (tests/controller-op/scan.py)
+      ansible.builtin.command:
+        argv: ["{{ ansible_playbook_python }}", "{{ playbook_dir }}/scan.py", "{{ _repo }}"]
+      register: _scan
+      changed_when: false
+      failed_when: false
+
+    - name: The scan passes
+      ansible.builtin.assert:
+        that: _scan.rc == 0
+        fail_msg: "{{ _scan.stdout }}{{ _scan.stderr }}"
+        success_msg: "{{ _scan.stdout }}"

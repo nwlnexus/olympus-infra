@@ -2,10 +2,15 @@
 # Bring a new Ubuntu host under Olympus management (HW9/HW10, olympus-sdk#567, #568):
 # runbook docs/runbooks/2026-10-27-hw9-hw10-hosts.md in olympus-sdk, phases A-C.
 #
-#   A  bootstrap-user, baseline     ansible user + sudo, op token, SSH key, hardening,
+#   A  bootstrap-user, baseline     ansible user + sudo, SSH key, hardening,
 #                                   k8s node networking, sysctls, root LV
 #   B  tailscale                    tagged device from the OAuth client (no key expiry)
-#   C  iscsi, node-prereqs (onodes), atlas
+#   C  iscsi, node-prereqs (onodes), atlas (enrols with the bootstrap key on stdin)
+#
+# 1Password is read only on the controller, with the owner's own `op` sign-in (the ansible
+# SSH public key in phase A, the Hermes bootstrap key in phase C). The host never gets a
+# 1Password token, the `op` CLI or a token file: atlas's machine token is its only identity
+# (olympus-sdk converge spec §8.1, olympus-sdk#343).
 #
 # Hosts: agent_services (the two HW9 onodes), k3s_mac_agents (the Mac-mini arm64 VMs,
 # olympus-sdk#694; join with playbooks/push/join-k3s-agent.yml) and inference_server (the A9, group from
@@ -13,15 +18,14 @@
 # or joins k3s: the onodes join with playbooks/push/join-k3s-server.yml afterwards.
 #
 # Run from olympus-infra on ai-agent-host, `op` signed in as the owner, one phase at a
-# time, always --check --diff first. AP="uv tool run --from ansible-core ansible-playbook".
-# Always `-i inventory/olympus.yml`.
+# time, always --check --diff first. AP="env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN
+# -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook" (the owner's
+# own sign-in, not a service account or Connect). Always `-i inventory/olympus.yml`.
 #
 # Phase A, first run (no ansible user yet: connect as the owner):
 #   $AP -i inventory/olympus.yml playbooks/push/bootstrap-host.yml \
 #     --limit onode-0636e4,onode-062caa,a9-mega --tags bootstrap-user,baseline -b \
-#     -e ansible_user=nwilliams-lucas -e ansible_ssh_private_key_file=~/.ssh/id_ed25519 \
-#     -e @<(op read 'op://Dev/olympus-edge-service-account/credential' \
-#           | jq -Rn '{op_service_account_token: input}') --check --diff
+#     -e ansible_user=nwilliams-lucas -e ansible_ssh_private_key_file=~/.ssh/id_ed25519 --check --diff
 #   then without --check --diff. Verify: ssh -i ~/.ssh/ansible ansible@<ip> 'sudo -n true && id'
 # Phase B (as ansible; A9 only after the tailnet ACL PR adds tag:inference):
 #   $AP -i inventory/olympus.yml playbooks/push/bootstrap-host.yml --limit <hosts> --tags tailscale
@@ -88,13 +92,13 @@
       tags: [always]
 
   tasks:
-    # ── A: ansible user, op token ──────────────────────────────────────────────
+    # ── A: ansible user ────────────────────────────────────────────────────────
     - name: Bootstrap the ansible user
       ansible.builtin.import_role:
         name: bootstrap-user
       tags: [bootstrap-user]
 
-    - name: Baseline (op CLI, SSH key, hardening, networking, sysctls, root LV)
+    - name: Baseline (SSH key, hardening, networking, sysctls, root LV)
       ansible.builtin.import_role:
         name: baseline
       tags: [baseline]

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fake `op` for tests/op-cache (olympus-sdk#1039). No network, no real token.
+# Fake `op` for tests/controller-op (olympus-sdk#1039, #343). No network, no real token. It must be
+# first on the PATH of the ansible-playbook process: controller-side reads use the controller's PATH.
 #   FAKE_OP_LOG    every call is appended here (one line: mode and argv)
 #   FAKE_OP_MODE   ok (default) | ratelimit | error
 #   FAKE_OP_VALUE  what `op read` prints

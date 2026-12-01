@@ -26,8 +26,8 @@
 # the Flux-managed one. playbooks/push/join-k3s-server.yml compares the existing
 # servers' config.yaml keys with these before it joins.
 #
-# Secrets are read at runtime from 1Password; the service account token must be on
-# each node at /etc/olympus/op-service-account-token (playbooks/push/bootstrap-host.yml).
+# Secrets are read at run time from 1Password on the controller, with the owner's own
+# `op` sign-in; nodes hold no 1Password token or CLI (olympus-sdk#343).
 
 ansible_user: ansible
 

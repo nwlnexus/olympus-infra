@@ -151,7 +151,7 @@ Nothing in the repo targets the box until step 3. Steps 1-2 are on the A9, 3-8 a
    - `inventory/group_vars/inference_server.yml`: set `inference_server_tailscale_ip` (marked `TODO`) and flip `inference_server_state` to `present`
      (a later PR, once the tailnet address is known; `tailscale_hostname` is already `a9-mega`). Merge only after `validate` is green.
 4. **Prepare: the prepare tag** (installs packages, downloads llama.cpp and ~52 GB of GGUF (27B 19.5, 35B-A3B 26.5, 9B 5.7, embedder 0.3 GB; the old 7B stays on disk, 4.7 GB), no unit touched). From olympus-infra,
-   push the role with `playbooks/push/inference-server.yml` (olympus-infra#167; the `always`-tagged pre-tasks need `/etc/olympus/op-service-account-token`, as on every host):
+   push the role with `playbooks/push/inference-server.yml` (olympus-infra#167; it needs no secrets, and the host holds no 1Password token):
    `ansible-playbook -i inventory/olympus.yml playbooks/push/inference-server.yml --limit <a9-host-name> --tags inference_server_prepare`.
    Then once more with `-e inference_server_verify_checksums=true` to check every sha256.
 5. **Kernel parameters.** Run the same command with `--tags inference_server_kernel` (or the full role). The play prints `REBOOT REQUIRED`.

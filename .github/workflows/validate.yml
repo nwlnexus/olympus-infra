@@ -80,6 +80,12 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Offline test (netplan-pin boot guard)
+        run: |
+          set -euo pipefail
+          # olympus-infra#63: the rollback guard against a fake root, `ip` and reboot.
+          sh tests/netplan-pin/run.sh
+
       - name: Offline test (controller-op)
         run: |
           set -euo pipefail

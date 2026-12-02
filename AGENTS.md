@@ -263,7 +263,14 @@ the onodes and naraka-01) codifies the host networking:
 
 - `/etc/cloud/cloud.cfg.d/99-disable-network-config.cfg`: cloud-init no longer
   rewrites netplan. The netplan files themselves are hand-maintained (onodes:
-  one `id0` ethernet matching `en*`; naraka-01: `bond0`).
+  one `id0` ethernet matching `en*`; naraka-01: `bond0`). On the compute_hub
+  onodes `/etc/netplan/60-k3s-lan-nic.yaml` (`tasks/netplan-pin.yml`,
+  `playbooks/push/k3s-netplan-pin.yml`, one node per run, effective at the next
+  reboot) narrows `id0` to the NIC named in `baseline_netplan_pin_nic`, by its
+  permanent MAC from facts. Keep the id `id0`: the carrier-loss drop-in is named
+  after it. atlas converge manages no file in `/etc/netplan`. On a live node never
+  run `netplan generate`, not even with `--root-dir` (netplan 1.1 still runs a
+  daemon-reload); use `/usr/libexec/netplan/generate --root-dir <tmp>`.
 - `/etc/systemd/network/05-k8s-unmanaged.network`: networkd never manages
   `veth*`, `cni0` or `flannel.*` (this replaced `k3s-cni-bridge-fixer`, which
   the k3s role now removes).

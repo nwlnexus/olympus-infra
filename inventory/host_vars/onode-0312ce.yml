@@ -9,6 +9,9 @@ k3s_init: false
 # Must match the DHCP reservation for this node on the router.
 k3s_node_ip: "192.168.253.8"
 
+# The LAN NIC; the other one is unplugged (playbooks/push/k3s-netplan-pin.yml).
+baseline_netplan_pin_nic: eno1
+
 tailscale_hostname: onode-0312ce
 ddclient_extra_fqdns:
   - onode-0312ce.nwlnexus.net

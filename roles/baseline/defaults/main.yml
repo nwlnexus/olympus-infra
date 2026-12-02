@@ -29,6 +29,15 @@ baseline_k8s_node_network: false
 baseline_network_ignore_carrier_loss_networks: []
 baseline_network_ignore_carrier_loss: "10min"
 
+# Pin netplan's `id0` to one NIC (tasks/netplan-pin.yml, only run by
+# playbooks/push/k3s-netplan-pin.yml). The NIC is named per host and must carry
+# k3s_node_ip and the default route; its MAC is read from facts.
+baseline_netplan_pin_state: present   # present | absent
+baseline_netplan_pin_nic: ""
+# `absent` removes the boot guard after a reboot that passed its gate.
+baseline_netplan_pin_guard_state: present
+baseline_netplan_pin_guard_delay: "5min"
+
 # Hostname enforcement — opt-in. Most hosts let the cloud-init/OS keep
 # the hostname; this is here for fresh-from-PXE provisioning later.
 baseline_set_hostname: false

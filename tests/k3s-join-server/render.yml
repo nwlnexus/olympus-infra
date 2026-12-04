@@ -34,6 +34,7 @@
         fail_msg: "{{ item }} differs: agent_services={{ gv_agent_services[item] }} compute_hub={{ gv_compute_hub[item] }}"
         quiet: true
       loop: [k3s_ha, k3s_vip, k3s_token_op_ref, k3s_disable, k3s_tls_san, k3s_kubelet_args, k3s_etcd_expose_metrics, k3s_audit_log_enabled,
+             k3s_controller_manager_args,
              k3s_external_server, k3s_kubeconfig_path, tailscale_tags, tailscale_accept_dns,
              tailscale_accept_routes, tailscale_services,
              baseline_unattended_auto_reboot, baseline_k8s_node_network, iscsi_mode, atlas_state]

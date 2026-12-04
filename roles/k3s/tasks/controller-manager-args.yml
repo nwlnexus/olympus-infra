@@ -1,0 +1,39 @@
+---
+# kube-controller-manager arguments (k3s_controller_manager_args) on the k3s servers, as a
+# k3s config drop-in: <k3s_config_dropin_dir>/<k3s_controller_manager_dropin_file>. k3s
+# reads /etc/rancher/k3s/config.yaml, then config.yaml.d/*.yaml in alphabetical order; the
+# file uses `kube-controller-manager-arg+:`, so it appends to any list config.yaml has and
+# config.yaml (which holds the token) is never touched.
+#
+# This never restarts k3s: k3s reads its config only at start. Stage it with
+# playbooks/push/k3s-controller-manager-args.yml, then restart one server at a time with
+# scripts/k3s-health-gate.sh before and after each. An empty list removes the drop-in
+# (takes effect at the next restart). The directory is left in place.
+# _k3s_dropin_owner/_k3s_dropin_group exist only for tests/k3s-controller-manager (no root there).
+
+- name: k3s config drop-in directory
+  ansible.builtin.file:
+    path: "{{ k3s_config_dropin_dir }}"
+    state: directory
+    owner: "{{ _k3s_dropin_owner | default('root') }}"
+    group: "{{ _k3s_dropin_group | default('root') }}"
+    mode: "0755"
+  become: true
+  when: k3s_controller_manager_args | default([]) | length > 0
+
+- name: kube-controller-manager arguments drop-in
+  ansible.builtin.template:
+    src: controller-manager-args.yaml.j2
+    dest: "{{ k3s_config_dropin_dir }}/{{ k3s_controller_manager_dropin_file }}"
+    owner: "{{ _k3s_dropin_owner | default('root') }}"
+    group: "{{ _k3s_dropin_group | default('root') }}"
+    mode: "0600"
+  become: true
+  when: k3s_controller_manager_args | default([]) | length > 0
+
+- name: Remove the kube-controller-manager arguments drop-in (k3s_controller_manager_args is empty)
+  ansible.builtin.file:
+    path: "{{ k3s_config_dropin_dir }}/{{ k3s_controller_manager_dropin_file }}"
+    state: absent
+  become: true
+  when: k3s_controller_manager_args | default([]) | length == 0

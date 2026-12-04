@@ -42,6 +42,34 @@ It is read at kubelet start: stage it with `playbooks/push/k3s-kubelet-config.ym
 restart one node at a time with `scripts/k3s-health-gate.sh` between nodes; check with
 `kubectl get --raw /api/v1/nodes/<node>/proxy/configz`. An empty dict removes the file.
 
+## kube-controller-manager arguments drop-in
+
+`k3s_controller_manager_args` (HA servers; a list, empty by default) is written to
+`/etc/rancher/k3s/config.yaml.d/50-olympus-controller-manager.yaml` as
+`kube-controller-manager-arg+:` (`tasks/controller-manager-args.yml`,
+`templates/controller-manager-args.yaml.j2`). k3s reads `config.yaml` and then
+`config.yaml.d/*.yaml` in alphabetical order; a later plain key replaces an earlier one, and
+the `+` suffix appends instead, so the drop-in never replaces a list from `config.yaml`, and
+`config.yaml` (it holds the token) is not touched. Do not write a plain
+`kube-controller-manager-arg:` key anywhere (`tests/k3s-controller-manager` fails if one
+appears in the roles, playbooks or inventory). An empty list removes the file.
+
+The servers set `disable-force-detach-on-timeout=true` (olympus-sdk#1255 step 2;
+`compute_hub` and `agent_services` group vars, which must match): the attach-detach
+controller no longer force-detaches a volume 6 minutes after a pod on an unhealthy node failed
+to delete. A dead node is then recovered by hand: fence it, then taint it
+`node.kubernetes.io/out-of-service=nodeshutdown:NoExecute`.
+
+Stage it with `playbooks/push/k3s-controller-manager-args.yml` (`--limit <server>`,
+`--check --diff` first). The play never restarts k3s; the role writes the file before the
+install, so a server joined later starts with it. Restart one server at a time, the canary
+first and the cluster-init node last, with `scripts/k3s-health-gate.sh` before and after each.
+k3s runs the controller-manager inside `k3s server`, so the flag is not in `ps`; k3s logs
+`Running kube-controller-manager --...` once per start. After the restart, check with
+`--tags verify -e k3s_cm_expect_active=true` (fails unless the line logged by the current
+`k3s.service` invocation carries every argument). Rollback:
+`-e '{"k3s_controller_manager_args": []}'`, then restart k3s on that server.
+
 ## Kubernetes API audit log
 
 `k3s_audit_log_enabled` (HA servers, default false) turns on kube-apiserver audit

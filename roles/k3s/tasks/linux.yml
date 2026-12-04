@@ -216,6 +216,16 @@
     - k3s_ha | default(false)
     - not (k3s_agent | default(false))
 
+# ── kube-controller-manager arguments drop-in (HA servers) ──────────────────
+# Before the install, so a new server's controller-manager starts with them. Never
+# restarts k3s (see tasks/controller-manager-args.yml).
+- name: kube-controller-manager arguments drop-in
+  ansible.builtin.include_tasks: controller-manager-args.yml
+  when:
+    - _k3s_state == 'present'
+    - k3s_ha | default(false)
+    - not (k3s_agent | default(false))
+
 # ── kubelet config drop-in (all modes) ──────────────────────────────────────
 # Before the install, so a new node's kubelet starts with it. Never restarts k3s
 # (see tasks/kubelet-config.yml).

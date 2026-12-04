@@ -105,6 +105,14 @@ jobs:
           # on the controller, never a token file on the target (olympus-sdk#343); renders under $RUNNER_TEMP.
           ansible-playbook -i tests/k3s-join-server/inventory.yml tests/k3s-join-server/render.yml
 
+      - name: Offline test (k3s-controller-manager)
+        run: |
+          set -euo pipefail
+          # olympus-sdk#1255: the kube-controller-manager arguments drop-in (config.yaml.d): group vars,
+          # render (`kube-controller-manager-arg+`), idempotence, check mode and undo against a temp dir
+          # (become off), and no restart or replacing key anywhere; writes under $RUNNER_TEMP.
+          ansible-playbook -i tests/k3s-controller-manager/inventory.yml tests/k3s-controller-manager/run.yml
+
       - name: Offline render test (k3s-join-agent)
         run: |
           set -euo pipefail

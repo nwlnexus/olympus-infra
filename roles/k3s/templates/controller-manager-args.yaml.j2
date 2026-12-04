@@ -1,0 +1,7 @@
+# ANSIBLE MANAGED (olympus-infra roles/k3s, k3s_controller_manager_args). Read at k3s start.
+# `+` appends to any kube-controller-manager-arg list from config.yaml or an earlier drop-in
+# instead of replacing it (k3s merges config.yaml.d/*.yaml in alphabetical order).
+kube-controller-manager-arg+:
+{% for arg in k3s_controller_manager_args %}
+  - "{{ arg }}"
+{% endfor %}

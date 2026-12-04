@@ -34,6 +34,14 @@ k3s_kubelet_args: []
 k3s_kubelet_config: {}
 k3s_kubelet_config_dir: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d
 k3s_kubelet_config_file: 50-olympus.conf
+# kube-controller-manager arguments for the HA servers, written as a k3s config drop-in
+# (<k3s_config_dropin_dir>/<k3s_controller_manager_dropin_file>, key
+# `kube-controller-manager-arg+:`; tasks/controller-manager-args.yml). config.yaml is not
+# touched. Empty = no drop-in (an existing one is removed). Changing it needs a k3s restart,
+# one server at a time with scripts/k3s-health-gate.sh between servers.
+k3s_controller_manager_args: []
+k3s_config_dropin_dir: /etc/rancher/k3s/config.yaml.d
+k3s_controller_manager_dropin_file: 50-olympus-controller-manager.yaml
 # If set, patches kubeconfig server URL from 127.0.0.1:6443 to this FQDN.
 # Should match one of the entries in k3s_tls_san.
 k3s_external_server: ""

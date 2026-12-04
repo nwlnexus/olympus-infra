@@ -349,16 +349,21 @@
              + (['kube-apiserver-arg'] if k3s_audit_log_enabled | default(false) | bool else []) }}
         _uncovered: "{{ _r['keys'] | difference(_identity) | difference(_new_keys) }}"
         _extra_env: "{{ _r['env'] | difference(['K3S_TOKEN', 'K3S_URL']) }}"
+        # config.yaml.d drop-ins the role writes before the install (k3s_controller_manager_args;
+        # the file name is the role default, which is not loaded yet in pre_tasks)
+        _new_dropins: >-
+          {{ [k3s_controller_manager_dropin_file | default('50-olympus-controller-manager.yaml')]
+             if k3s_controller_manager_args | default([]) | length > 0 else [] }}
       ansible.builtin.assert:
         that:
-          - _r['dropins'] | length == 0
+          - _r['dropins'] | difference(_new_dropins) | length == 0
           - _uncovered | length == 0
           - _r['disable'] | sort == k3s_disable | sort
           - _r['kubelet-arg'] | sort == k3s_kubelet_args | sort
           - _r['exec'] == ['/usr/local/bin/k3s', 'server']
           - _extra_env | length == 0
         fail_msg: >-
-          {{ item.item }} differs from what this join writes: drop-ins {{ _r['dropins'] }};
+          {{ item.item }} differs from what this join writes: drop-ins {{ _r['dropins'] }} (the join writes {{ _new_dropins }});
           settings not covered {{ _uncovered }}; disable {{ _r['disable'] }} vs {{ k3s_disable }};
           kubelet-arg {{ _r['kubelet-arg'] }} vs {{ k3s_kubelet_args }}; ExecStart {{ _r['exec'] }}
           (want /usr/local/bin/k3s server); k3s.service.env names beyond K3S_TOKEN/K3S_URL

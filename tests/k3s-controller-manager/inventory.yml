@@ -1,0 +1,9 @@
+---
+# One local host; become is off (a connection variable overrides the tasks' `become: true`),
+# so the role's tasks write only under the test's temp directory.
+all:
+  hosts:
+    fake-k3s-server:
+      ansible_connection: local
+      ansible_python_interpreter: /usr/bin/python3
+      ansible_become: false

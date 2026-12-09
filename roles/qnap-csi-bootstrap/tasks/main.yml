@@ -42,6 +42,10 @@
     # the backend comes from olympus-gitops (TridentBackendConfig +
     # ExternalSecret). Passing the QNAP admin and CHAP secrets here only stored
     # them in the Helm release Secret, so they are no longer passed.
+    # Node rule (olympus-sdk#1255): the chart's default nodeAffinity keeps the
+    # Trident controller and operator on kubernetes.io/arch in [amd64, arm64],
+    # the two architectures its images are built for. Every node qualifies, so
+    # it is not a pin and is kept as the chart ships it.
     - name: Install QNAP CSI Plugin via Helm (from local clone)
       ansible.builtin.command: >
         helm --kubeconfig {{ qnap_csi_kubeconfig }}

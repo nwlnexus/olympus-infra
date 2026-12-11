@@ -13,7 +13,7 @@ op command is replaced by a shell that only appends its arguments to a file). No
 The fixture fixtures/memory-origin-main.json holds the requests the role made for the memory application
 before it managed several applications (recorded from that version of the role). The check runs the same
 scenarios with only the memory entry in cloudflare_access_applications and requires the very same requests,
-byte for byte, then plans the default list (memory + k8s-mcp + cluster-mcp) and checks the second and third applications, and the MCP
+byte for byte, then plans the default list (memory + k8s-mcp + cluster-mcp + olympus-os) and checks the other applications, and the MCP
 server and portal lists (olympus-sdk#929) from the state the single-portal configuration left.
 """
 
@@ -334,6 +334,28 @@ def test_two_applications(roles_path):
           "cluster_mcp_tunnel_state: the tunnel configuration holds no cluster-mcp rule",
           state["tunnel_config"]["ingress"])
 
+    # (b3) the olympus-os application (Cloudflare OS, olympus-os W2): origin worker like cluster-mcp, a browser
+    # app with no OAuth clients (no redirect URIs even with the portal on), no tunnel rule, no DNS record.
+    opols = [p for p in pols if p["name"].startswith("olympus-os-")]
+    check(opols == [{"name": "olympus-os-allow-owner", "decision": "allow",
+                     "include": [{"email": {"email": "owner@example.invalid"}}], "exclude": [], "require": []}],
+          "olympus_os_policies: exactly one reusable policy, olympus-os-allow-owner (Allow, owner)", opols)
+    oapps = [a for a in bodies(fresh, "POST", "/access/apps") if a.get("domain") == "os.nwlnexus.io"]
+    check(len(oapps) == 1, "olympus_os_app: one Access application created for os.nwlnexus.io", oapps)
+    if oapps:
+        a = oapps[0]
+        dcr = a["oauth_configuration"]["dynamic_client_registration"]
+        check(a["name"] == "olympus-os" and a["type"] == "self_hosted"
+              and a["destinations"] == [{"type": "public", "uri": "os.nwlnexus.io"}]
+              and a["policies"] == [{"id": "pol-olympus-os-allow-owner", "precedence": 1}]
+              and dcr["allowed_uris"] == []
+              and dcr["allow_any_on_localhost"] is False and dcr["allow_any_on_loopback"] is False,
+              "olympus_os_app_body: self-hosted, bare host, allow-owner only, no OAuth redirect URIs", a)
+    check(not any("os.nwlnexus.io" in (r["body"] or "") for r in fresh if "/dns_records" in r["path"]),
+          "olympus_os_no_dns: no DNS request for os.nwlnexus.io (origin worker)")
+    check(not any("os.nwlnexus.io" in json.dumps(r) for r in new_put),
+          "olympus_os_no_tunnel_rule: no tunnel rule for os.nwlnexus.io (origin worker)", new_put)
+
     # (e) an application with an empty service-token list gets no token objects at all.
     toks = [r for r in fresh if "/service_tokens" in r["path"] and "k8s-mcp" in (r["body"] or "")]
     check(toks == [] and not any("k8s-mcp" in o for o in got["apply-fresh"]["op"])
@@ -361,6 +383,8 @@ def test_two_applications(roles_path):
           and 'k8s-mcp: ACCESS_AUD: \\"aud-k8s-mcp\\"' in out
           and 'cluster-mcp: CF_ACCESS_TEAM_DOMAIN: \\"https://example-team.cloudflareaccess.com\\"' in out
           and 'cluster-mcp: CLUSTER_MCP_ACCESS_AUD: \\"aud-cluster-mcp\\"' in out
+          and 'olympus-os: access.issuer: \\"https://example-team.cloudflareaccess.com\\"' in out
+          and 'olympus-os: access.audience: \\"aud-olympus-os\\"' in out
           and 'memory: MEMORY_ACCESS_AUD: \\"aud-memory\\"' in out,
           "backend_values: team domain and AUD printed per application", out[-3000:])
 
@@ -599,6 +623,43 @@ def test_per_app_session(roles_path):
           "per_app_session_default: k8s-mcp uses memory's lifetimes by default", k)
 
 
+def test_olympus_os_additive(roles_path):
+    """olympus-os W2: from the configuration before it (memory, k8s-mcp, cluster-mcp, portals on, settled), adding
+    the olympus-os entry writes exactly its allow-owner policy and its Access application, nothing else."""
+    before = dict(CALLBACKS, cloudflare_access_applications=(
+        "{{ [cloudflare_access_memory_app, cloudflare_access_k8s_mcp_app, cloudflare_access_cluster_mcp_app] }}"))
+    runs = [
+        {"name": "before-apply", "extra": before},
+        {"name": "before-again", "extra": before},
+        {"name": "w2-check", "extra": CALLBACKS, "check": True},
+        {"name": "w2-apply", "extra": CALLBACKS},
+        {"name": "w2-again", "extra": CALLBACKS},
+    ]
+    fake = FakeCloudflare()
+    httpd = serve(fake)
+    got = {}
+    try:
+        for run in runs:
+            start = len(fake.log)
+            extra = dict(run["extra"], cloudflare_access_mcp_portal_enabled=True)
+            stdout, _ = run_play(httpd.server_address[1], extra, roles_path, run.get("check", False))
+            got[run["name"]] = {"requests": fake.log[start:], "stdout": stdout}
+    finally:
+        httpd.shutdown()
+    check(writes(got["before-again"]["requests"]) == [], "olympus_os_before_settled: the configuration before W2 "
+          "is idempotent", write_paths(got["before-again"]["requests"]))
+    check(writes(got["w2-check"]["requests"]) == [], "olympus_os_check_writes_nothing: --check makes no write",
+          write_paths(got["w2-check"]["requests"]))
+    w = writes(got["w2-apply"]["requests"])
+    shape = [(r["method"], r["path"].split("?")[0].rsplit("/", 2)[-2:], json.loads(r["body"]).get("name")) for r in w]
+    check(shape == [("POST", ["access", "policies"], "olympus-os-allow-owner"),
+                    ("POST", ["access", "apps"], "olympus-os")],
+          "olympus_os_additive: the only writes are the olympus-os-allow-owner policy and the olympus-os application",
+          write_paths(w))
+    check(writes(got["w2-again"]["requests"]) == [], "olympus_os_idempotent: the second run writes nothing",
+          write_paths(got["w2-again"]["requests"]))
+
+
 def test_portal_needs_memory(roles_path):
     only_k8s = {"cloudflare_access_applications": "{{ [cloudflare_access_k8s_mcp_app] }}"}
     got, _ = run_scenario("portal-on", roles_path, only_k8s, [{"name": "fail", "extra": {}, "expect_fail": True}])
@@ -628,6 +689,7 @@ def main():
     test_two_applications(args.roles_path)
     test_per_app_session(args.roles_path)
     test_portal_needs_memory(args.roles_path)
+    test_olympus_os_additive(args.roles_path)
     test_mcp_lists(args.roles_path)
     test_mcp_refusals(args.roles_path)
     if FAILURES:

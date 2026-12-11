@@ -73,8 +73,14 @@
 # CLUSTER_MCP_ACCESS_AUD in olympus-sdk packages/iris/wrangler.jsonc (vars) and deploy; until then the host
 # answers 503. Then authenticate the server in Zero Trust > Access controls > AI controls > MCP servers >
 # cluster, and re-run.
+#
+# Cloudflare OS on https://os.nwlnexus.io (nwlnexus/olympus-os W2): an edge Worker host (origin worker), so
+# the first apply after W2 creates exactly the policy olympus-os-allow-owner and the self-hosted application
+# olympus-os (no tunnel rule, no CNAME: `pnpm cf-os deploy` creates the router Worker's custom domain), and
+# changes nothing else. Paste the printed team domain and AUD into olympus-os deployment.jsonc as
+# access.issuer and access.audience. Runbook: olympus-os docs/runbooks/deploy.md.
 
-- name: Cloudflare Access applications (memory gateway, Kubernetes MCP backend, cluster MCP backend)
+- name: Cloudflare Access applications (memory gateway, Kubernetes MCP backend, cluster MCP backend, Cloudflare OS)
   hosts: localhost
   connection: local
   gather_facts: false

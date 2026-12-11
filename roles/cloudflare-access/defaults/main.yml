@@ -1,6 +1,7 @@
 ---
 # Cloudflare Access for the applications in cloudflare_access_applications (below): the memory gateway's
-# public host (olympus-sdk#736) and the Kubernetes MCP backend (olympus-sdk#916). Memory: findings F4/F8/F12 of the
+# public host (olympus-sdk#736), the Kubernetes MCP backend (olympus-sdk#916), the cluster MCP backend
+# (olympus-sdk#921) and Cloudflare OS on os.nwlnexus.io (nwlnexus/olympus-os W2). Memory: findings F4/F8/F12 of the
 # #458 review; design docs/superpowers/specs/2026-10-21-memory-gateway-contract-design.md sections 2.3,
 # 5.2, 5.6 and 11 in olympus-sdk).
 #
@@ -167,6 +168,7 @@ cloudflare_access_applications:
   - "{{ cloudflare_access_memory_app }}"
   - "{{ cloudflare_access_k8s_mcp_app }}"
   - "{{ cloudflare_access_cluster_mcp_app }}"
+  - "{{ cloudflare_access_olympus_os_app }}"
 
 cloudflare_access_memory_app:
   name: "{{ cloudflare_access_app_name }}"
@@ -290,6 +292,23 @@ cloudflare_access_cluster_mcp_app:
   portal_callback_uris: "{{ cloudflare_access_cluster_mcp_portal_callback_uris }}"
   backend_env: {team_domain: CF_ACCESS_TEAM_DOMAIN, aud: CLUSTER_MCP_ACCESS_AUD}
   backend_config: "the edge Worker's vars in olympus-sdk packages/iris/wrangler.jsonc"
+
+# Cloudflare OS (nwlnexus/olympus-os, W2): a browser app on os.nwlnexus.io, served by the olympus-os-router
+# Worker (origin worker: no tunnel rule, no CNAME; `pnpm cf-os deploy` creates the Worker custom domain, which
+# owns DNS and TLS). Owner only, like the other applications (its own <prefix>allow-owner policy from
+# cloudflare_access_owner_emails), no service tokens. It is never an OAuth client target: no redirect URIs,
+# no localhost or loopback (Managed OAuth stays on, as for every application here; browsers still get the
+# 302 login). The Workshop verifies the Access JWT itself: the printed team domain and AUD go into
+# deployment.jsonc as access.issuer and access.audience.
+cloudflare_access_olympus_os_app:
+  name: "olympus-os"
+  domain: "os.nwlnexus.io"
+  policy_prefix: "olympus-os-"
+  origin: worker
+  service_token_hosts: []
+  oauth_allowed_redirect_uris: []
+  backend_env: {team_domain: access.issuer, aud: access.audience}
+  backend_config: "nwlnexus/olympus-os deployment.jsonc (access.issuer, access.audience)"
 
 # The read-only Kubernetes MCP backend (olympus-sdk#916, #929). Its tools are all read-only: none turned off.
 # The id `k8s` is reserved: the guard blocks k8s_* portal tools from work directories.

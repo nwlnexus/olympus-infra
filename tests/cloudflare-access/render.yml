@@ -121,7 +121,7 @@
     - name: memory comes first from the single-application variables; k8s-mcp and cluster-mcp are owner-only, no tokens
       ansible.builtin.assert:
         that:
-          - _cfa_applications | map(attribute='name') | list == ['memory', 'k8s-mcp', 'cluster-mcp']
+          - _cfa_applications | map(attribute='name') | list == ['memory', 'k8s-mcp', 'cluster-mcp', 'olympus-os']
           - _cfa_applications[0].domain == cloudflare_access_app_domain
           - _cfa_applications[0].policy_prefix == cloudflare_access_policy_prefix
           - _cfa_applications[0].tunnel_service == cloudflare_access_tunnel_service
@@ -155,6 +155,18 @@
           - not _cfa_applications[2].oauth_allow_loopback
           - _cfa_applications[2].dns_zone == 'nwlnexus.io'
           - "_cfa_applications[2].backend_env == {'team_domain': 'CF_ACCESS_TEAM_DOMAIN', 'aud': 'CLUSTER_MCP_ACCESS_AUD'}"
+          # olympus-os (Cloudflare OS, olympus-os W2): a browser app on a Worker host, owner only, no OAuth clients.
+          - _cfa_applications[3].domain == 'os.nwlnexus.io'
+          - _cfa_applications[3].policy_prefix == 'olympus-os-'
+          - _cfa_applications[3].origin == 'worker'
+          - _cfa_applications[3].tunnel_service is not defined
+          - _cfa_applications[3].service_token_hosts == []
+          - _cfa_applications[3].oauth_allowed_redirect_uris == []
+          - _cfa_applications[3].portal_callback_uris == []
+          - not _cfa_applications[3].oauth_allow_localhost
+          - not _cfa_applications[3].oauth_allow_loopback
+          - _cfa_applications[3].dns_zone == 'nwlnexus.io'
+          - "_cfa_applications[3].backend_env == {'team_domain': 'access.issuer', 'aud': 'access.audience'}"
         fail_msg: "{{ _cfa_applications | to_json }}"
         quiet: true
 

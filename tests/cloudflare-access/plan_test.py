@@ -265,7 +265,8 @@ def test_two_applications(roles_path):
     with open(FIXTURE) as f:
         fixture = json.load(f)
     # The application list as before #929 (one MCP server and portal); the MCP lists are test_mcp_lists'.
-    got, state = run_scenario("portal-on", roles_path, MEMORY_ONLY_MCP)
+    # The applications as before olympus-os W3: litellm's tunnel rule is test_litellm_additive's.
+    got, state = run_scenario("portal-on", roles_path, dict(MEMORY_ONLY_MCP, cloudflare_access_applications=PRE_W3_APPS))
     fresh, again = got["apply-fresh"]["requests"], got["apply-again"]["requests"]
     mem = fixture["portal-on"]["apply-fresh"]["requests"]
     k8s_rule = {"hostname": "k8s-mcp.nwlnexus.io", "service": "http://k8s-mcp.atlas-system.svc.cluster.local:80"}
@@ -623,6 +624,12 @@ def test_per_app_session(roles_path):
           "per_app_session_default: k8s-mcp uses memory's lifetimes by default", k)
 
 
+# The application list after olympus-os W2 (before W3 added litellm).
+PRE_W3_APPS = ("{{ [cloudflare_access_memory_app, cloudflare_access_k8s_mcp_app, cloudflare_access_cluster_mcp_app,"
+               " cloudflare_access_olympus_os_app] }}")
+W2_APPS = dict(CALLBACKS, cloudflare_access_applications=PRE_W3_APPS)
+
+
 def test_olympus_os_additive(roles_path):
     """olympus-os W2: from the configuration before it (memory, k8s-mcp, cluster-mcp, portals on, settled), adding
     the olympus-os entry writes exactly its allow-owner policy and its Access application, nothing else."""
@@ -631,9 +638,9 @@ def test_olympus_os_additive(roles_path):
     runs = [
         {"name": "before-apply", "extra": before},
         {"name": "before-again", "extra": before},
-        {"name": "w2-check", "extra": CALLBACKS, "check": True},
-        {"name": "w2-apply", "extra": CALLBACKS},
-        {"name": "w2-again", "extra": CALLBACKS},
+        {"name": "w2-check", "extra": W2_APPS, "check": True},
+        {"name": "w2-apply", "extra": W2_APPS},
+        {"name": "w2-again", "extra": W2_APPS},
     ]
     fake = FakeCloudflare()
     httpd = serve(fake)
@@ -658,6 +665,67 @@ def test_olympus_os_additive(roles_path):
           write_paths(w))
     check(writes(got["w2-again"]["requests"]) == [], "olympus_os_idempotent: the second run writes nothing",
           write_paths(got["w2-again"]["requests"]))
+
+
+def test_litellm_additive(roles_path):
+    """olympus-os W3: from the configuration after W2 (settled), adding the litellm entry writes exactly the
+    cloudflare-os-llm service token (and its 1Password item), the litellm-service-auth policy, the litellm
+    application (no owner policy, Managed OAuth off), one tunnel rule and one CNAME, nothing else."""
+    runs = [
+        {"name": "w2-apply", "extra": W2_APPS},
+        {"name": "w2-again", "extra": W2_APPS},
+        {"name": "w3-check", "extra": CALLBACKS, "check": True},
+        {"name": "w3-apply", "extra": CALLBACKS},
+        {"name": "w3-again", "extra": CALLBACKS},
+    ]
+    fake = FakeCloudflare()
+    httpd = serve(fake)
+    got = {}
+    try:
+        for run in runs:
+            start = len(fake.log)
+            extra = dict(run["extra"], cloudflare_access_mcp_portal_enabled=True)
+            stdout, ops = run_play(httpd.server_address[1], extra, roles_path, run.get("check", False))
+            got[run["name"]] = {"requests": fake.log[start:], "stdout": stdout, "op": ops}
+    finally:
+        httpd.shutdown()
+    check(writes(got["w2-again"]["requests"]) == [], "litellm_before_settled: the configuration after W2 is idempotent",
+          write_paths(got["w2-again"]["requests"]))
+    check(writes(got["w3-check"]["requests"]) == [] and got["w3-check"]["op"] == [],
+          "litellm_check_writes_nothing: --check makes no write", write_paths(got["w3-check"]["requests"]))
+    w = writes(got["w3-apply"]["requests"])
+    shape = [(r["method"], r["path"].split("?")[0].rsplit("/", 1)[-1]) for r in w]
+    check(shape == [("POST", "service_tokens"), ("POST", "policies"), ("POST", "apps"), ("PUT", "configurations"),
+                    ("POST", "dns_records")],
+          "litellm_additive: the only writes are the token, the policy, the application, the tunnel and the CNAME",
+          write_paths(w))
+    tok = bodies(w, "POST", "/access/service_tokens")
+    check([t.get("name") for t in tok] == ["cloudflare-os-llm"], "litellm_token: one service token cloudflare-os-llm",
+          tok)
+    pols = bodies(w, "POST", "/access/policies")
+    check(pols == [{"name": "litellm-service-auth", "decision": "non_identity",
+                    "include": [{"service_token": {"token_id": "tok-cloudflare-os-llm"}}], "exclude": [], "require": []}],
+          "litellm_policy: only litellm-service-auth with exactly that token, no allow-owner", pols)
+    apps = bodies(w, "POST", "/access/apps")
+    a = apps[0] if apps else {}
+    check(a.get("name") == "litellm" and a.get("domain") == "llm.nwlnexus.io"
+          and a.get("policies") == [{"id": "pol-litellm-service-auth", "precedence": 1}]
+          and a.get("oauth_configuration") == {"enabled": False},
+          "litellm_app: llm.nwlnexus.io with only the service-auth policy and Managed OAuth off", a)
+    cfg = bodies(w, "PUT", "/configurations")
+    rules = [r for r in (cfg[0]["config"]["ingress"] if cfg else []) if r.get("hostname") == "llm.nwlnexus.io"]
+    check(rules == [{"hostname": "llm.nwlnexus.io", "service": "http://litellm.inference.svc.cluster.local:4000"}],
+          "litellm_tunnel_rule: llm.nwlnexus.io goes straight to Service litellm on 4000", rules)
+    dns = bodies(w, "POST", "/dns_records")
+    check([d.get("name") for d in dns] == ["llm.nwlnexus.io"] and all(d.get("proxied") for d in dns),
+          "litellm_dns: one proxied CNAME for llm.nwlnexus.io", dns)
+    ops = got["w3-apply"]["op"]
+    check(len(ops) >= 1 and all("litellm-access-tokens" in o and "--vault=Dev" in o for o in ops)
+          and any("llm-id[text]=cid-cloudflare-os-llm.access" in o for o in ops),
+          "litellm_op: the token pair goes to 1Password Dev/litellm-access-tokens (llm-id, llm-secret)",
+          [o.split(" llm-secret")[0] for o in ops])
+    check(writes(got["w3-again"]["requests"]) == [] and got["w3-again"]["op"] == [],
+          "litellm_idempotent: the second run writes nothing", write_paths(got["w3-again"]["requests"]))
 
 
 def test_portal_needs_memory(roles_path):
@@ -690,6 +758,7 @@ def main():
     test_per_app_session(args.roles_path)
     test_portal_needs_memory(args.roles_path)
     test_olympus_os_additive(args.roles_path)
+    test_litellm_additive(args.roles_path)
     test_mcp_lists(args.roles_path)
     test_mcp_refusals(args.roles_path)
     if FAILURES:

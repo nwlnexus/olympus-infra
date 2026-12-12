@@ -23,10 +23,13 @@
       same_site_cookie_attribute: lax
       # CORS preflights are not let through unauthenticated: the gateway answers no CORS at all.
       options_preflight_bypass: false
-      # Order matters only for the dashboard; every policy is evaluated. service-auth only with tokens.
+      # Order matters only for the dashboard; every policy is evaluated. allow-owner unless owner_policy is
+      # false, service-auth only with tokens; precedence counts from 1 in that order.
       policies: >-
-        {{ [{'id': _cfa_policy_ids[_cfa_a.policy_prefix ~ 'allow-owner'], 'precedence': 1}]
-           + ([{'id': _cfa_policy_ids[_cfa_a.policy_prefix ~ 'service-auth'], 'precedence': 2}]
+        {{ ([{'id': _cfa_policy_ids[_cfa_a.policy_prefix ~ 'allow-owner'], 'precedence': 1}]
+            if _cfa_a.owner_policy | default(true) | bool else [])
+           + ([{'id': _cfa_policy_ids[_cfa_a.policy_prefix ~ 'service-auth'],
+                'precedence': 2 if _cfa_a.owner_policy | default(true) | bool else 1}]
               if _cfa_a.service_token_hosts | length > 0 else []) }}
       oauth_configuration: >-
         {{ {'enabled': true,
@@ -40,7 +43,7 @@
             'grant': {
               'access_token_lifetime': _cfa_a.oauth_access_token_lifetime,
               'session_duration': _cfa_a.oauth_grant_session_duration}}
-           if cloudflare_access_managed_oauth | bool else {'enabled': false} }}
+           if _cfa_a.managed_oauth | default(cloudflare_access_managed_oauth) | bool else {'enabled': false} }}
 
 - name: Find the existing application
   ansible.builtin.set_fact:

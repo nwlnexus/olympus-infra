@@ -20,7 +20,7 @@ olympus-infra/
 │   ├── traefik               # Traefik ingress (Helm, for standalone hosts)
 │   ├── cloudflared           # Cloudflare Tunnel daemon
 │   ├── cloudflared-k8s       # cloudflared as k8s Deployment (via Helm)
-│   ├── cloudflare-access     # API-only: Access apps/policies/service tokens, tunnel rules + DNS for memory.nwlnexus.io (olympus-sdk#736) and k8s-mcp.nwlnexus.io (#916), cluster-mcp + os.nwlnexus.io (Worker origins, olympus-os W2); MCP servers memory + k8s, portals owner + hosts (#923, #929)
+│   ├── cloudflare-access     # API-only: Access apps/policies/service tokens, tunnel rules + DNS for memory.nwlnexus.io (olympus-sdk#736) and k8s-mcp.nwlnexus.io (#916), cluster-mcp + os.nwlnexus.io (Worker origins, olympus-os W2), llm.nwlnexus.io (LiteLLM, service token only, olympus-os W3); MCP servers memory + k8s, portals owner + hosts (#923, #929)
 │   ├── flux                  # Flux CD bootstrap
 │   ├── eso-bootstrap         # ExternalSecret for cluster secrets
 │   ├── external-dns          # external-dns Helm deployment

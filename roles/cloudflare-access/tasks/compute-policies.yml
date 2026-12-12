@@ -1,8 +1,9 @@
 ---
 # Desired reusable policies (pure: no API call; tests/cloudflare-access exercises it offline).
 # Inputs: cloudflare_access_owner_emails, _cfa_a (one application), _cfa_tokens (name -> id).
-# allow-owner always; service-auth only when the application has service tokens; never a Bypass. A service
-# token that does not exist yet (--check before the first run) is left out of service-auth and reported.
+# allow-owner unless the application sets owner_policy: false (service tokens only, olympus-os W3); service-auth
+# only when the application has service tokens; never a Bypass. A service token that does not exist yet (--check
+# before the first run) is left out of service-auth and reported.
 
 - name: Build the allow-owner and service-auth policies
   vars:
@@ -26,13 +27,16 @@
       exclude: []
       require: []
   ansible.builtin.set_fact:
-    _cfa_policies_desired: "{{ [_allow_owner] + ([_service_auth] if _cfa_a.service_token_hosts | length > 0 else []) }}"
+    _cfa_policies_desired: >-
+      {{ ([_allow_owner] if _cfa_a.owner_policy | default(true) | bool else [])
+         + ([_service_auth] if _cfa_a.service_token_hosts | length > 0 else []) }}
 
 - name: Never an empty or Bypass policy
   ansible.builtin.assert:
     that:
       - _cfa_policies_desired | selectattr('decision', 'equalto', 'bypass') | list | length == 0
-      - _cfa_policies_desired[0].include | length > 0
-      - _cfa_policies_desired[1:] | rejectattr('include') | list | length == 0 or ansible_check_mode
-    fail_msg: "allow-owner or service-auth would be empty, or a Bypass policy was built: refusing."
+      - _cfa_policies_desired | length > 0
+      - _cfa_policies_desired | selectattr('decision', 'equalto', 'allow') | rejectattr('include') | list | length == 0
+      - _cfa_policies_desired | rejectattr('include') | list | length == 0 or ansible_check_mode
+    fail_msg: "No policy, an empty allow-owner or service-auth, or a Bypass policy was built: refusing."
     quiet: true

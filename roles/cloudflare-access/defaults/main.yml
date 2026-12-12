@@ -1,8 +1,9 @@
 ---
 # Cloudflare Access for the applications in cloudflare_access_applications (below): the memory gateway's
 # public host (olympus-sdk#736), the Kubernetes MCP backend (olympus-sdk#916), the cluster MCP backend
-# (olympus-sdk#921) and Cloudflare OS on os.nwlnexus.io (nwlnexus/olympus-os W2). Memory: findings F4/F8/F12 of the
-# #458 review; design docs/superpowers/specs/2026-10-21-memory-gateway-contract-design.md sections 2.3,
+# (olympus-sdk#921), Cloudflare OS on os.nwlnexus.io (nwlnexus/olympus-os W2) and the cluster LiteLLM on
+# llm.nwlnexus.io for Cloudflare OS only (nwlnexus/olympus-os W3, service token, no human policy). Memory:
+# findings F4/F8/F12 of the #458 review; design docs/superpowers/specs/2026-10-21-memory-gateway-contract-design.md sections 2.3,
 # 5.2, 5.6 and 11 in olympus-sdk).
 #
 # Everything here goes through the Cloudflare API from the controller (no host is touched); per application
@@ -148,6 +149,9 @@ cloudflare_access_dns_zone: "nwlnexus.io"
 #   tunnel_enabled: cloudflare_access_tunnel_enabled    false = its tunnel rule is removed (Access stays)
 #   dns_zone: cloudflare_access_dns_zone                the API token needs DNS Edit + Zone Read on it
 #   dns_comment                                         comment on the CNAME
+#   owner_policy: true                                  false: no <policy_prefix>allow-owner policy, the service
+#                                                       tokens are the only way in (needs service_token_hosts)
+#   managed_oauth: cloudflare_access_managed_oauth      Managed OAuth/DCR on this application
 #   service_token_hosts: []                             one token <service_token_name_prefix><host> each,
 #   service_token_name_prefix: <name>-                  stored in 1Password <op_item> (<host>-id/-secret)
 #   op_item: <name>-access-tokens
@@ -169,6 +173,7 @@ cloudflare_access_applications:
   - "{{ cloudflare_access_k8s_mcp_app }}"
   - "{{ cloudflare_access_cluster_mcp_app }}"
   - "{{ cloudflare_access_olympus_os_app }}"
+  - "{{ cloudflare_access_litellm_app }}"
 
 cloudflare_access_memory_app:
   name: "{{ cloudflare_access_app_name }}"
@@ -309,6 +314,29 @@ cloudflare_access_olympus_os_app:
   oauth_allowed_redirect_uris: []
   backend_env: {team_domain: access.issuer, aud: access.audience}
   backend_config: "nwlnexus/olympus-os deployment.jsonc (access.issuer, access.audience)"
+
+# The cluster LiteLLM for Cloudflare OS (nwlnexus/olympus-os W3): https://llm.nwlnexus.io/v1, a tunnel rule straight
+# to Service litellm (its NetworkPolicy admits the cloudflared pods on 4000, olympus-gitops inference/), and a proxied
+# CNAME. Machine-only: the one service token `cloudflare-os-llm` (1Password Dev/litellm-access-tokens, fields
+# llm-id and llm-secret) is the only way in; no owner policy and no Managed OAuth, so a request without the token
+# is refused by Access. LiteLLM still requires its own client key (client cloudflare-os) behind it. LiteLLM does
+# not read the Access JWT, so the printed team domain and AUD are informational only.
+cloudflare_access_litellm_app:
+  name: "litellm"
+  domain: "llm.nwlnexus.io"
+  policy_prefix: "litellm-"
+  tunnel_service: "http://litellm.inference.svc.cluster.local:4000"
+  dns_comment: "cluster LiteLLM for Cloudflare OS (olympus-infra roles/cloudflare-access, olympus-os W3)"
+  owner_policy: false
+  managed_oauth: false
+  service_token_hosts: [llm]
+  service_token_name_prefix: "cloudflare-os-"
+  op_item: "litellm-access-tokens"
+  oauth_allowed_redirect_uris: []
+  backend_env: {team_domain: "team domain (unused)", aud: "AUD (unused)"}
+  backend_config: >-
+    nothing for LiteLLM; the Cloudflare OS model's headers CF-Access-Client-Id and CF-Access-Client-Secret take the
+    pair from 1Password Dev/litellm-access-tokens (llm-id, llm-secret)
 
 # The read-only Kubernetes MCP backend (olympus-sdk#916, #929). Its tools are all read-only: none turned off.
 # The id `k8s` is reserved: the guard blocks k8s_* portal tools from work directories.

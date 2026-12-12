@@ -10,6 +10,8 @@
       tunnel_enabled: "{{ cloudflare_access_tunnel_enabled | bool }}"
       dns_zone: "{{ cloudflare_access_dns_zone }}"
       service_token_hosts: []
+      owner_policy: true
+      managed_oauth: "{{ cloudflare_access_managed_oauth | bool }}"
       oauth_allowed_redirect_uris: "{{ cloudflare_access_oauth_allowed_redirect_uris }}"
       oauth_allow_localhost: false
       oauth_allow_loopback: false
@@ -40,7 +42,11 @@
       - _cfa_applications | map(attribute='name') | unique | length == _cfa_applications | length
       - _cfa_applications | map(attribute='domain') | unique | length == _cfa_applications | length
       - _cfa_applications | map(attribute='policy_prefix') | unique | length == _cfa_applications | length
+      # owner_policy: false leaves the service tokens as the only way in, so an entry needs at least one.
+      - _cfa_applications | rejectattr('owner_policy') | selectattr('service_token_hosts', 'equalto', [])
+        | list | length == 0
     fail_msg: >-
       cloudflare_access_applications: every entry needs name, domain and policy_prefix, origin is tunnel
-      (the default, needs tunnel_service) or worker, and names, domains and policy prefixes must be unique.
+      (the default, needs tunnel_service) or worker, names, domains and policy prefixes must be unique, and an
+      entry with owner_policy false needs service_token_hosts (otherwise nobody could reach it).
     quiet: true

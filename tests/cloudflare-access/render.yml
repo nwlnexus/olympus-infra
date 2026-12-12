@@ -22,6 +22,7 @@
     _other_rule: {hostname: other.nwlnexus.net, service: "http://other.other:80"}
     _mem_rule: {hostname: memory.nwlnexus.io, service: "http://memory-gateway.memory.svc.cluster.local:80"}
     _k8s_rule: {hostname: k8s-mcp.nwlnexus.io, service: "http://k8s-mcp.atlas-system.svc.cluster.local:80"}
+    _llm_rule: {hostname: llm.nwlnexus.io, service: "http://litellm.inference.svc.cluster.local:4000"}
     _acct_placeholder: "0000000000000000000000000000000a"
     _memory_tools:
       - {name: append}
@@ -121,7 +122,7 @@
     - name: memory comes first from the single-application variables; k8s-mcp and cluster-mcp are owner-only, no tokens
       ansible.builtin.assert:
         that:
-          - _cfa_applications | map(attribute='name') | list == ['memory', 'k8s-mcp', 'cluster-mcp', 'olympus-os']
+          - _cfa_applications | map(attribute='name') | list == ['memory', 'k8s-mcp', 'cluster-mcp', 'olympus-os', 'litellm']
           - _cfa_applications[0].domain == cloudflare_access_app_domain
           - _cfa_applications[0].policy_prefix == cloudflare_access_policy_prefix
           - _cfa_applications[0].tunnel_service == cloudflare_access_tunnel_service
@@ -167,8 +168,81 @@
           - not _cfa_applications[3].oauth_allow_loopback
           - _cfa_applications[3].dns_zone == 'nwlnexus.io'
           - "_cfa_applications[3].backend_env == {'team_domain': 'access.issuer', 'aud': 'access.audience'}"
+          - _cfa_applications[3].owner_policy
+          # litellm (olympus-os W3): the cluster LiteLLM for Cloudflare OS, service token only, no Managed OAuth.
+          - _cfa_applications | length == 5
+          - _cfa_applications[4].name == 'litellm'
+          - _cfa_applications[4].domain == 'llm.nwlnexus.io'
+          - _cfa_applications[4].policy_prefix == 'litellm-'
+          - _cfa_applications[4].origin == 'tunnel'
+          - _cfa_applications[4].tunnel_service == 'http://litellm.inference.svc.cluster.local:4000'
+          - _cfa_applications[4].tunnel_origin_request == {}
+          - _cfa_applications[4].dns_zone == 'nwlnexus.io'
+          - not _cfa_applications[4].owner_policy
+          - not _cfa_applications[4].managed_oauth
+          - _cfa_applications[4].service_token_hosts == ['llm']
+          - _cfa_applications[4].service_token_name_prefix == 'cloudflare-os-'
+          - _cfa_applications[4].op_item == 'litellm-access-tokens'
+          - _cfa_applications[4].oauth_allowed_redirect_uris == []
+          - _cfa_applications[0].managed_oauth and _cfa_applications[1].managed_oauth
         fail_msg: "{{ _cfa_applications | to_json }}"
         quiet: true
+
+    - name: Plan the litellm policies (service token only)
+      ansible.builtin.include_tasks: "{{ _role }}/tasks/compute-policies.yml"
+      vars:
+        cloudflare_access_owner_emails: [Owner@Example.invalid]
+        _cfa_a: "{{ _cfa_applications[4] }}"
+        _cfa_tokens: {cloudflare-os-llm: tok-llm, memory-ai-agent-host: tok-1}
+
+    - name: Only litellm-service-auth with exactly the cloudflare-os-llm token, no allow-owner
+      ansible.builtin.assert:
+        that:
+          - "_cfa_policies_desired == [{'name': 'litellm-service-auth', 'decision': 'non_identity',
+             'include': [{'service_token': {'token_id': 'tok-llm'}}], 'exclude': [], 'require': []}]"
+        fail_msg: "{{ _cfa_policies_desired | to_json }}"
+        quiet: true
+
+    - name: Plan the litellm application
+      ansible.builtin.include_tasks: "{{ _role }}/tasks/compute-app.yml"
+      vars:
+        cloudflare_access_mcp_portal_enabled: true
+        _cfa_a: "{{ _cfa_applications[4] }}"
+        _cfa_apps: []
+        _cfa_policy_ids: {litellm-service-auth: pol-l, memory-allow-owner: pol-1}
+
+    - name: The litellm application has only the service-auth policy and Managed OAuth off
+      ansible.builtin.assert:
+        that:
+          - _cfa_app_action == 'create'
+          - _cfa_app_desired.domain == 'llm.nwlnexus.io'
+          - "_cfa_app_desired.policies == [{'id': 'pol-l', 'precedence': 1}]"
+          - "_cfa_app_desired.oauth_configuration == {'enabled': false}"
+        fail_msg: "{{ _cfa_app_desired | to_json }}"
+        quiet: true
+
+    - name: An entry with owner_policy false and no service tokens is refused
+      block:
+        - name: Fill in a list with such an entry
+          ansible.builtin.include_tasks: "{{ _role }}/tasks/compute-applications.yml"
+          vars:
+            cloudflare_access_applications:
+              - {name: x, domain: x.nwlnexus.io, policy_prefix: x-, origin: worker, owner_policy: false}
+        - name: Not reached
+          ansible.builtin.set_fact:
+            _cfa_no_way_in_accepted: true
+      rescue:
+        - name: Refused as expected
+          ansible.builtin.set_fact:
+            _cfa_no_way_in_accepted: false
+
+    - name: Check that the entry with no way in was refused
+      ansible.builtin.assert:
+        that: not _cfa_no_way_in_accepted
+        quiet: true
+
+    - name: Fill in the real list again
+      ansible.builtin.include_tasks: "{{ _role }}/tasks/compute-applications.yml"
 
     - name: Plan the k8s-mcp policies (no service tokens)
       ansible.builtin.include_tasks: "{{ _role }}/tasks/compute-policies.yml"
@@ -483,11 +557,11 @@
         _cfa_tunnel_apps: "{{ _cfa_applications | selectattr('origin', 'equalto', 'tunnel') | list }}"
         _cfa_tunnel_config: {ingress: ["{{ _other_rule }}", "{{ _mem_rule }}", "{{ _catch_all }}"]}
 
-    - name: Both rules first, in list order, every other rule kept, catch-all last
+    - name: Every tunnel application's rule first (memory, k8s-mcp, litellm), every other rule kept, catch-all last
       ansible.builtin.assert:
         that:
           - _cfa_ingress_changed
-          - _cfa_ingress_new == [_mem_rule, _k8s_rule, _other_rule, _catch_all]
+          - _cfa_ingress_new == [_mem_rule, _k8s_rule, _llm_rule, _other_rule, _catch_all]
         fail_msg: "{{ _cfa_ingress_new | to_json }}"
         quiet: true
 
@@ -511,9 +585,9 @@
     - name: No rule for cluster-mcp
       ansible.builtin.assert:
         that:
-          - _cfa_applications | selectattr('origin', 'equalto', 'tunnel') | map(attribute='name') | list == ['memory', 'k8s-mcp']
+          - _cfa_applications | selectattr('origin', 'equalto', 'tunnel') | map(attribute='name') | list == ['memory', 'k8s-mcp', 'litellm']
           - _cfa_ingress_new | selectattr('hostname', 'defined') | map(attribute='hostname') | select('search', 'cluster') | list | length == 0
-          - _cfa_ingress_new | length == 4
+          - _cfa_ingress_new | length == 5
         fail_msg: "{{ _cfa_ingress_new | to_json }}"
         quiet: true
 

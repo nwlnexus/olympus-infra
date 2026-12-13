@@ -84,6 +84,12 @@
 # olympus-os (no tunnel rule, no CNAME: `pnpm cf-os deploy` creates the router Worker's custom domain), and
 # changes nothing else. Paste the printed team domain and AUD into olympus-os deployment.jsonc as
 # access.issuer and access.audience. Runbook: olympus-os docs/runbooks/deploy.md.
+#
+# Olympus OS chats through the owner portal (nwlnexus/olympus-os W4): the first apply after W4 updates exactly the
+# application mcp-portal-owner, whose DCR allowed_uris gain https://os.nwlnexus.io/gatekeeper/mcpportal/oauth (the
+# MCP portal Gatekeeper's callback) next to https://claude.ai/*. Additive only: nothing is removed, and the memory,
+# k8s-mcp and cluster-mcp applications are unchanged (the portal authenticates to them through its own
+# /servers-callback). Runbook: olympus-os docs/runbooks/mcp-portal.md.
 
 - name: Cloudflare Access applications (memory gateway, Kubernetes MCP backend, cluster MCP backend, Cloudflare OS)
   hosts: localhost
@@ -105,6 +111,10 @@
       - "https://dash.cloudflare.com/{{ cloudflare_access_account_id }}/one/access-controls/ai-controls/mcp-server/oauth-callback/cluster"
       - "https://{{ cloudflare_access_mcp_hosts_portal_hostname }}/servers-callback"
       - "https://{{ cloudflare_access_mcp_portal_hostname }}/servers-callback"
+    # Olympus OS's MCP portal Gatekeeper signs in to the owner portal with this callback (nwlnexus/olympus-os W4):
+    # added to the owner portal's mcp_portal application next to https://claude.ai/*, which stays.
+    cloudflare_access_mcp_owner_portal_extra_redirect_uris:
+      - "https://os.nwlnexus.io/gatekeeper/mcpportal/oauth"
   roles:
     - role: cloudflare-access
       tags: [cloudflare-access]

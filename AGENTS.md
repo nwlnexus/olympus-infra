@@ -228,6 +228,12 @@ off) is applied only once the server's tools have synced, i.e. on a re-run after
 the server in the dashboard. Needs the token permission MCP Portals Edit. Runbook: olympus-sdk
 `docs/runbooks/mcp-portal.md`.
 
+Olympus OS (nwlnexus/olympus-os W4) signs in to the owner portal with its MCP portal Gatekeeper: the playbook
+sets `cloudflare_access_mcp_owner_portal_extra_redirect_uris` to `https://os.nwlnexus.io/gatekeeper/mcpportal/oauth`,
+added to the owner portal application's DCR list after `https://claude.ai/*` (asserted to stay; extra URIs must be
+exact https). Additive only; the memory, k8s-mcp and cluster-mcp applications are not touched.
+`plan_test.py` `test_olympus_os_portal_redirect_additive` pins that the apply is one PUT of `mcp-portal-owner`.
+
 ### Linux node QUIC tuning
 
 `roles/common` sets `net.core.rmem_max` and `net.core.wmem_max` to `7500000` on

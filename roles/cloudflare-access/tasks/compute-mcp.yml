@@ -109,3 +109,21 @@
       k8s-mcp and cluster-mcp applications must not allow claude.ai, localhost or loopback redirects (portal
       callbacks only).
     quiet: true
+
+- name: Check the owner portal's redirect URIs (only ever added to, nwlnexus/olympus-os W4)
+  vars:
+    _owner: >-
+      {{ _cfa_mcp_portal_list | selectattr('id', 'equalto', cloudflare_access_mcp_owner_portal.id) | list }}
+    _extra: "{{ cloudflare_access_mcp_owner_portal_extra_redirect_uris }}"
+  ansible.builtin.assert:
+    that:
+      # claude.ai stays: this host's own sessions reach memory, k8s and cluster through this portal.
+      - _owner | map(attribute='oauth_allowed_redirect_uris') | flatten | select('equalto', 'https://claude.ai/*')
+        | list | length == _owner | length
+      # An extra URI is an exact https callback, never a wildcard.
+      - _extra | select('match', '^https://[^*]+$') | list | length == _extra | length
+    fail_msg: >-
+      cloudflare-access MCP portals: the {{ cloudflare_access_mcp_owner_portal.id }} portal must keep
+      https://claude.ai/* in its redirect URIs, and cloudflare_access_mcp_owner_portal_extra_redirect_uris
+      ({{ _extra }}) must be exact https URIs without wildcards.
+    quiet: true

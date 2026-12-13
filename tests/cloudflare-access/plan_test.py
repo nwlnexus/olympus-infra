@@ -13,7 +13,7 @@ op command is replaced by a shell that only appends its arguments to a file). No
 The fixture fixtures/memory-origin-main.json holds the requests the role made for the memory application
 before it managed several applications (recorded from that version of the role). The check runs the same
 scenarios with only the memory entry in cloudflare_access_applications and requires the very same requests,
-byte for byte, then plans the default list (memory + k8s-mcp + cluster-mcp + olympus-os) and checks the other applications, and the MCP
+byte for byte, then plans the default list (memory + k8s-mcp + cluster-mcp + olympus-os + litellm + host-mcp) and checks the other applications, and the MCP
 server and portal lists (olympus-sdk#929) from the state the single-portal configuration left.
 """
 
@@ -628,6 +628,10 @@ def test_per_app_session(roles_path):
 PRE_W3_APPS = ("{{ [cloudflare_access_memory_app, cloudflare_access_k8s_mcp_app, cloudflare_access_cluster_mcp_app,"
                " cloudflare_access_olympus_os_app] }}")
 W2_APPS = dict(CALLBACKS, cloudflare_access_applications=PRE_W3_APPS)
+# The configuration after olympus-os W3 and W4 (before W11 added host-mcp): every application but host-mcp.
+PRE_W11 = dict(CALLBACKS, cloudflare_access_applications=(
+    "{{ [cloudflare_access_memory_app, cloudflare_access_k8s_mcp_app, cloudflare_access_cluster_mcp_app,"
+    " cloudflare_access_olympus_os_app, cloudflare_access_litellm_app] }}"))
 
 
 def test_olympus_os_additive(roles_path):
@@ -674,9 +678,9 @@ def test_litellm_additive(roles_path):
     runs = [
         {"name": "w2-apply", "extra": W2_APPS},
         {"name": "w2-again", "extra": W2_APPS},
-        {"name": "w3-check", "extra": CALLBACKS, "check": True},
-        {"name": "w3-apply", "extra": CALLBACKS},
-        {"name": "w3-again", "extra": CALLBACKS},
+        {"name": "w3-check", "extra": PRE_W11, "check": True},
+        {"name": "w3-apply", "extra": PRE_W11},
+        {"name": "w3-again", "extra": PRE_W11},
     ]
     fake = FakeCloudflare()
     httpd = serve(fake)
@@ -729,7 +733,7 @@ def test_litellm_additive(roles_path):
 
 
 OS_CALLBACK = "https://os.nwlnexus.io/gatekeeper/mcpportal/oauth"
-W4 = dict(CALLBACKS, cloudflare_access_mcp_owner_portal_extra_redirect_uris=[OS_CALLBACK])
+W4 = dict(PRE_W11, cloudflare_access_mcp_owner_portal_extra_redirect_uris=[OS_CALLBACK])
 
 
 def test_olympus_os_portal_redirect_additive(roles_path):
@@ -737,8 +741,8 @@ def test_olympus_os_portal_redirect_additive(roles_path):
     writes exactly one PUT of the owner portal's mcp_portal application, whose body differs from the current object
     only in the DCR allowed_uris, which keep https://claude.ai/* and gain the callback. Nothing else is written."""
     runs = [
-        {"name": "w3-apply", "extra": CALLBACKS},
-        {"name": "w3-again", "extra": CALLBACKS},
+        {"name": "w3-apply", "extra": PRE_W11},
+        {"name": "w3-again", "extra": PRE_W11},
         {"name": "w4-check", "extra": W4, "check": True},
         {"name": "w4-apply", "extra": W4},
         {"name": "w4-again", "extra": W4},
@@ -790,6 +794,73 @@ def test_olympus_os_portal_redirect_additive(roles_path):
           write_paths(got["w4-again"]["requests"]))
 
 
+HOST_MCP_CALLBACK = "https://os.nwlnexus.io/gatekeeper/mcp/oauth"
+W11 = dict(CALLBACKS, cloudflare_access_mcp_owner_portal_extra_redirect_uris=[OS_CALLBACK],
+           cloudflare_access_host_mcp_oauth_allowed_redirect_uris=[HOST_MCP_CALLBACK])
+
+
+def test_host_mcp_additive(roles_path):
+    """olympus-os W11: from the configuration after W4 (settled), adding the host-mcp entry with the playbook's Olympus
+    OS MCP Gatekeeper callback writes exactly its allow-owner policy and its Access application (origin worker: no
+    tunnel rule, no DNS record; in no MCP portal: no MCP server or portal write). Nothing else is written."""
+    runs = [
+        {"name": "w4-apply", "extra": W4},
+        {"name": "w4-again", "extra": W4},
+        {"name": "w11-check", "extra": W11, "check": True},
+        {"name": "w11-apply", "extra": W11},
+        {"name": "w11-again", "extra": W11},
+    ]
+    fake = FakeCloudflare()
+    httpd = serve(fake)
+    got, before = {}, None
+    try:
+        for run in runs:
+            if run["name"] == "w11-apply":
+                before = copy.deepcopy(fake.state)
+            start = len(fake.log)
+            extra = dict(run["extra"], cloudflare_access_mcp_portal_enabled=True)
+            stdout, ops = run_play(httpd.server_address[1], extra, roles_path, run.get("check", False))
+            got[run["name"]] = {"requests": fake.log[start:], "stdout": stdout, "op": ops}
+    finally:
+        httpd.shutdown()
+    check(writes(got["w4-again"]["requests"]) == [], "host_mcp_before_settled: the configuration after W4 is idempotent",
+          write_paths(got["w4-again"]["requests"]))
+    check(writes(got["w11-check"]["requests"]) == [] and got["w11-check"]["op"] == [],
+          "host_mcp_check_writes_nothing: --check makes no write", write_paths(got["w11-check"]["requests"]))
+    w = writes(got["w11-apply"]["requests"])
+    shape = [(r["method"], r["path"].split("?")[0].rsplit("/", 2)[-2:], json.loads(r["body"]).get("name")) for r in w]
+    check(shape == [("POST", ["access", "policies"], "host-mcp-allow-owner"),
+                    ("POST", ["access", "apps"], "host-mcp")] and got["w11-apply"]["op"] == [],
+          "host_mcp_additive: the only writes are the host-mcp-allow-owner policy and the host-mcp application",
+          write_paths(w))
+    pols = bodies(w, "POST", "/access/policies")
+    check(pols == [{"name": "host-mcp-allow-owner", "decision": "allow",
+                    "include": [{"email": {"email": "owner@example.invalid"}}], "exclude": [], "require": []}],
+          "host_mcp_policy: exactly one reusable policy, host-mcp-allow-owner (Allow, owner)", pols)
+    apps = bodies(w, "POST", "/access/apps")
+    a = apps[0] if apps else {}
+    dcr = a.get("oauth_configuration", {}).get("dynamic_client_registration", {})
+    check(a.get("name") == "host-mcp" and a.get("type") == "self_hosted"
+          and a.get("destinations") == [{"type": "public", "uri": "host-mcp.nwlnexus.io"}]
+          and a.get("policies") == [{"id": "pol-host-mcp-allow-owner", "precedence": 1}]
+          and a.get("oauth_configuration", {}).get("enabled") is True
+          and dcr == {"enabled": True, "allowed_uris": [HOST_MCP_CALLBACK],
+                      "allow_any_on_localhost": False, "allow_any_on_loopback": False},
+          "host_mcp_app: self-hosted on the bare host, allow-owner only, DCR allows only the Olympus OS MCP Gatekeeper "
+          "callback (no claude.ai, no localhost or loopback)", a)
+    check(before["apps"] == [x for x in fake.state["apps"] if x.get("name") != "host-mcp"]
+          and before["policies"] == [p for p in fake.state["policies"] if p.get("name") != "host-mcp-allow-owner"]
+          and before["mcp_servers"] == fake.state["mcp_servers"] and before["mcp_portals"] == fake.state["mcp_portals"]
+          and before["dns"] == fake.state["dns"] and before["tunnel_config"] == fake.state["tunnel_config"],
+          "host_mcp_others_unchanged: every other application, policy, MCP server and portal, the DNS records and the "
+          "tunnel are byte-identical")
+    out = got["w11-apply"]["stdout"]
+    check("host-mcp: HOST_MCP_ACCESS_AUD" in out, "host_mcp_aud_printed: the apply prints host-mcp's AUD for Hermes",
+          out[-2000:])
+    check(writes(got["w11-again"]["requests"]) == [], "host_mcp_idempotent: the second run writes nothing",
+          write_paths(got["w11-again"]["requests"]))
+
+
 def test_portal_needs_memory(roles_path):
     only_k8s = {"cloudflare_access_applications": "{{ [cloudflare_access_k8s_mcp_app] }}"}
     got, _ = run_scenario("portal-on", roles_path, only_k8s, [{"name": "fail", "extra": {}, "expect_fail": True}])
@@ -822,6 +893,7 @@ def main():
     test_olympus_os_additive(args.roles_path)
     test_litellm_additive(args.roles_path)
     test_olympus_os_portal_redirect_additive(args.roles_path)
+    test_host_mcp_additive(args.roles_path)
     test_mcp_lists(args.roles_path)
     test_mcp_refusals(args.roles_path)
     if FAILURES:

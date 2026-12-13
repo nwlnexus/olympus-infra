@@ -20,7 +20,7 @@ olympus-infra/
 │   ├── traefik               # Traefik ingress (Helm, for standalone hosts)
 │   ├── cloudflared           # Cloudflare Tunnel daemon
 │   ├── cloudflared-k8s       # cloudflared as k8s Deployment (via Helm)
-│   ├── cloudflare-access     # API-only: Access apps/policies/service tokens, tunnel rules + DNS for memory.nwlnexus.io (olympus-sdk#736) and k8s-mcp.nwlnexus.io (#916), cluster-mcp + os.nwlnexus.io (Worker origins, olympus-os W2), llm.nwlnexus.io (LiteLLM, service token only, olympus-os W3); MCP servers memory + k8s, portals owner + hosts (#923, #929)
+│   ├── cloudflare-access     # API-only: Access apps/policies/service tokens, tunnel rules + DNS for memory.nwlnexus.io (olympus-sdk#736) and k8s-mcp.nwlnexus.io (#916), cluster-mcp + os.nwlnexus.io (Worker origins, olympus-os W2), llm.nwlnexus.io (LiteLLM, service token only, olympus-os W3), host-mcp (Worker origin, olympus-os W11); MCP servers memory + k8s, portals owner + hosts (#923, #929)
 │   ├── flux                  # Flux CD bootstrap
 │   ├── eso-bootstrap         # ExternalSecret for cluster secrets
 │   ├── external-dns          # external-dns Helm deployment
@@ -233,6 +233,14 @@ sets `cloudflare_access_mcp_owner_portal_extra_redirect_uris` to `https://os.nwl
 added to the owner portal application's DCR list after `https://claude.ai/*` (asserted to stay; extra URIs must be
 exact https). Additive only; the memory, k8s-mcp and cluster-mcp applications are not touched.
 `plan_test.py` `test_olympus_os_portal_redirect_additive` pins that the apply is one PUT of `mcp-portal-owner`.
+
+Hermes's read-only host tools (nwlnexus/olympus-os W11) get their own application `host-mcp` on
+`host-mcp.nwlnexus.io` (origin worker like cluster-mcp: no tunnel rule, no CNAME; owner only). It is in no MCP
+portal; its DCR allows only `cloudflare_access_host_mcp_oauth_allowed_redirect_uris`, which the playbook sets to
+Olympus OS's MCP Gatekeeper callback `https://os.nwlnexus.io/gatekeeper/mcp/oauth` (a guard refuses wildcards,
+claude.ai, localhost, loopback and any MCP server on that host). The printed AUD goes to `HOST_MCP_ACCESS_AUD` in
+olympus-sdk `packages/iris/wrangler.jsonc`. `plan_test.py` `test_host_mcp_additive` pins the apply to the policy
+`host-mcp-allow-owner` and the application `host-mcp`.
 
 ### Linux node QUIC tuning
 

@@ -122,7 +122,7 @@
     - name: memory comes first from the single-application variables; k8s-mcp and cluster-mcp are owner-only, no tokens
       ansible.builtin.assert:
         that:
-          - _cfa_applications | map(attribute='name') | list == ['memory', 'k8s-mcp', 'cluster-mcp', 'olympus-os', 'litellm']
+          - _cfa_applications | map(attribute='name') | list == ['memory', 'k8s-mcp', 'cluster-mcp', 'olympus-os', 'litellm', 'host-mcp']
           - _cfa_applications[0].domain == cloudflare_access_app_domain
           - _cfa_applications[0].policy_prefix == cloudflare_access_policy_prefix
           - _cfa_applications[0].tunnel_service == cloudflare_access_tunnel_service
@@ -170,7 +170,7 @@
           - "_cfa_applications[3].backend_env == {'team_domain': 'access.issuer', 'aud': 'access.audience'}"
           - _cfa_applications[3].owner_policy
           # litellm (olympus-os W3): the cluster LiteLLM for Cloudflare OS, service token only, no Managed OAuth.
-          - _cfa_applications | length == 5
+          - _cfa_applications | length == 6
           - _cfa_applications[4].name == 'litellm'
           - _cfa_applications[4].domain == 'llm.nwlnexus.io'
           - _cfa_applications[4].policy_prefix == 'litellm-'
@@ -185,6 +185,20 @@
           - _cfa_applications[4].op_item == 'litellm-access-tokens'
           - _cfa_applications[4].oauth_allowed_redirect_uris == []
           - _cfa_applications[0].managed_oauth and _cfa_applications[1].managed_oauth
+          # host-mcp (olympus-os W11): Hermes host tools on a Worker host, owner only, no tokens, in no portal; the
+          # role's DCR list is empty (the playbook sets Olympus OS's callback).
+          - _cfa_applications[5].name == 'host-mcp'
+          - _cfa_applications[5].domain == 'host-mcp.nwlnexus.io'
+          - _cfa_applications[5].policy_prefix == 'host-mcp-'
+          - _cfa_applications[5].origin == 'worker'
+          - _cfa_applications[5].tunnel_service is not defined
+          - _cfa_applications[5].service_token_hosts == []
+          - _cfa_applications[5].oauth_allowed_redirect_uris == []
+          - _cfa_applications[5].portal_callback_uris == []
+          - not _cfa_applications[5].oauth_allow_localhost
+          - not _cfa_applications[5].oauth_allow_loopback
+          - _cfa_applications[5].owner_policy and _cfa_applications[5].managed_oauth
+          - "_cfa_applications[5].backend_env == {'team_domain': 'CF_ACCESS_TEAM_DOMAIN', 'aud': 'HOST_MCP_ACCESS_AUD'}"
         fail_msg: "{{ _cfa_applications | to_json }}"
         quiet: true
 
@@ -470,6 +484,41 @@
              'https://dash.cloudflare.com/' ~ _acct_placeholder ~ '/one/access-controls/ai-controls/mcp-server/oauth-callback/cluster',
              'https://mcp-hosts.nwlnexus.io/servers-callback', 'https://mcp.nwlnexus.io/servers-callback'],
              'allow_any_on_localhost': false, 'allow_any_on_loopback': false}"
+        fail_msg: "{{ _cfa_app_desired | to_json }}"
+        quiet: true
+
+    - name: Plan the host-mcp policies (no service tokens)
+      ansible.builtin.include_tasks: "{{ _role }}/tasks/compute-policies.yml"
+      vars:
+        cloudflare_access_owner_emails: [Owner@Example.invalid]
+        _cfa_a: "{{ _cfa_applications[5] }}"
+        _cfa_tokens: {memory-ai-agent-host: tok-1}
+
+    - name: Only host-mcp-allow-owner, no service-auth
+      ansible.builtin.assert:
+        that:
+          - "_cfa_policies_desired == [{'name': 'host-mcp-allow-owner', 'decision': 'allow',
+             'include': [{'email': {'email': 'owner@example.invalid'}}], 'exclude': [], 'require': []}]"
+        fail_msg: "{{ _cfa_policies_desired | to_json }}"
+        quiet: true
+
+    - name: Plan the host-mcp application with the playbook's Olympus OS callback (olympus-os W11)
+      ansible.builtin.include_tasks: "{{ _role }}/tasks/compute-app.yml"
+      vars:
+        cloudflare_access_mcp_portal_enabled: true
+        _cfa_a: "{{ _cfa_applications[5] | combine({'oauth_allowed_redirect_uris': [_os_mcp_callback]}) }}"
+        _cfa_apps: []
+        _cfa_policy_ids: {host-mcp-allow-owner: pol-h}
+        _os_mcp_callback: "https://os.nwlnexus.io/gatekeeper/mcp/oauth"
+
+    - name: The host-mcp DCR allows exactly the Olympus OS MCP Gatekeeper callback (no claude.ai, no localhost or loopback)
+      ansible.builtin.assert:
+        that:
+          - _cfa_app_action == 'create'
+          - _cfa_app_desired.domain == 'host-mcp.nwlnexus.io'
+          - "_cfa_app_desired.policies == [{'id': 'pol-h', 'precedence': 1}]"
+          - "_cfa_app_desired.oauth_configuration.dynamic_client_registration == {'enabled': true, 'allowed_uris': [
+             'https://os.nwlnexus.io/gatekeeper/mcp/oauth'], 'allow_any_on_localhost': false, 'allow_any_on_loopback': false}"
         fail_msg: "{{ _cfa_app_desired | to_json }}"
         quiet: true
 

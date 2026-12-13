@@ -90,8 +90,14 @@
 # MCP portal Gatekeeper's callback) next to https://claude.ai/*. Additive only: nothing is removed, and the memory,
 # k8s-mcp and cluster-mcp applications are unchanged (the portal authenticates to them through its own
 # /servers-callback). Runbook: olympus-os docs/runbooks/mcp-portal.md.
+#
+# Hermes read-only host tools on https://host-mcp.nwlnexus.io/mcp (nwlnexus/olympus-os W11): an edge Worker host
+# (origin worker, like cluster-mcp), so the first apply after W11 creates exactly the policy host-mcp-allow-owner and
+# the self-hosted application host-mcp (no tunnel rule, no CNAME: the iris Worker's custom domain owns DNS), whose DCR
+# allows only Olympus OS's MCP Gatekeeper callback. It is in no MCP portal. Paste the printed AUD into
+# HOST_MCP_ACCESS_AUD in olympus-sdk packages/iris/wrangler.jsonc (vars). Runbook: olympus-os docs/runbooks/atlas-mcp.md.
 
-- name: Cloudflare Access applications (memory gateway, Kubernetes MCP backend, cluster MCP backend, Cloudflare OS)
+- name: Cloudflare Access applications (memory gateway, Kubernetes MCP backend, cluster MCP backend, Cloudflare OS, host MCP backend)
   hosts: localhost
   connection: local
   gather_facts: false
@@ -115,6 +121,9 @@
     # added to the owner portal's mcp_portal application next to https://claude.ai/*, which stays.
     cloudflare_access_mcp_owner_portal_extra_redirect_uris:
       - "https://os.nwlnexus.io/gatekeeper/mcpportal/oauth"
+    # Olympus OS's MCP Gatekeeper (slug mcp) signs in to the host-mcp backend directly (nwlnexus/olympus-os W11).
+    cloudflare_access_host_mcp_oauth_allowed_redirect_uris:
+      - "https://os.nwlnexus.io/gatekeeper/mcp/oauth"
   roles:
     - role: cloudflare-access
       tags: [cloudflare-access]

@@ -85,6 +85,7 @@
       {{ _cfa_mcp_portal_list | selectattr('id', 'equalto', cloudflare_access_mcp_hosts_portal.id) | list }}
     _k8s_app: "{{ cloudflare_access_k8s_mcp_app }}"
     _cluster_app: "{{ cloudflare_access_cluster_mcp_app }}"
+    _host_app: "{{ cloudflare_access_host_mcp_app }}"
   ansible.builtin.assert:
     that:
       # The display name must not stand in for the id, so the tools keep the <id>_ prefix the guard matches.
@@ -103,11 +104,17 @@
       - _cluster_app.oauth_allowed_redirect_uris | select('search', 'claude\\.ai') | list | length == 0
       - not (_cluster_app.oauth_allow_localhost | default(false) | bool)
       - not (_cluster_app.oauth_allow_loopback | default(false) | bool)
+      # The host-mcp backend (olympus-os W11): Olympus OS's exact callbacks only, no wildcard, in no portal.
+      - _host_app.oauth_allowed_redirect_uris | reject('match', '^https://[^*]+$') | list | length == 0
+      - _host_app.oauth_allowed_redirect_uris | select('search', 'claude\\.ai') | list | length == 0
+      - not (_host_app.oauth_allow_localhost | default(false) | bool)
+      - not (_host_app.oauth_allow_loopback | default(false) | bool)
+      - _cfa_mcp_server_list | selectattr('url', 'search', _host_app.domain | regex_escape) | list | length == 0
     fail_msg: >-
       cloudflare-access MCP portals: servers {{ _guarded }} must keep name equal to id and carry no alias
       ({{ _alias_keys }}), the {{ cloudflare_access_mcp_hosts_portal.id }} portal must not hold memory, and the
       k8s-mcp and cluster-mcp applications must not allow claude.ai, localhost or loopback redirects (portal
-      callbacks only).
+      callbacks only), nor host-mcp (exact https callbacks only, no wildcard, and no MCP server for it).
     quiet: true
 
 - name: Check the owner portal's redirect URIs (only ever added to, nwlnexus/olympus-os W4)

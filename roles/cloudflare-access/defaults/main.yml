@@ -176,6 +176,7 @@ cloudflare_access_applications:
   - "{{ cloudflare_access_cluster_mcp_app }}"
   - "{{ cloudflare_access_olympus_os_app }}"
   - "{{ cloudflare_access_litellm_app }}"
+  - "{{ cloudflare_access_host_mcp_app }}"
 
 cloudflare_access_memory_app:
   name: "{{ cloudflare_access_app_name }}"
@@ -298,6 +299,21 @@ cloudflare_access_cluster_mcp_app:
   oauth_allowed_redirect_uris: "{{ cloudflare_access_cluster_mcp_oauth_allowed_redirect_uris }}"
   portal_callback_uris: "{{ cloudflare_access_cluster_mcp_portal_callback_uris }}"
   backend_env: {team_domain: CF_ACCESS_TEAM_DOMAIN, aud: CLUSTER_MCP_ACCESS_AUD}
+  backend_config: "the edge Worker's vars in olympus-sdk packages/iris/wrangler.jsonc"
+
+# The Hermes read-only host tools MCP backend (nwlnexus/olympus-os W11): an edge Worker host like cluster-mcp (origin
+# worker: no tunnel rule, no CNAME; the Worker's custom domain owns DNS), owner only, no service tokens. It is in no
+# MCP portal (W11 decision D2): its only OAuth client is Olympus OS's MCP Gatekeeper, so its DCR allows exactly the
+# callback the playbook sets (no claude.ai, no localhost or loopback).
+cloudflare_access_host_mcp_oauth_allowed_redirect_uris: []
+cloudflare_access_host_mcp_app:
+  name: "host-mcp"
+  domain: "host-mcp.nwlnexus.io"
+  policy_prefix: "host-mcp-"
+  origin: worker
+  service_token_hosts: []
+  oauth_allowed_redirect_uris: "{{ cloudflare_access_host_mcp_oauth_allowed_redirect_uris }}"
+  backend_env: {team_domain: CF_ACCESS_TEAM_DOMAIN, aud: HOST_MCP_ACCESS_AUD}
   backend_config: "the edge Worker's vars in olympus-sdk packages/iris/wrangler.jsonc"
 
 # Cloudflare OS (nwlnexus/olympus-os, W2): a browser app on os.nwlnexus.io, served by the olympus-os-router

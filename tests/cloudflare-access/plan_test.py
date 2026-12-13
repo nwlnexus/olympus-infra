@@ -728,6 +728,68 @@ def test_litellm_additive(roles_path):
           "litellm_idempotent: the second run writes nothing", write_paths(got["w3-again"]["requests"]))
 
 
+OS_CALLBACK = "https://os.nwlnexus.io/gatekeeper/mcpportal/oauth"
+W4 = dict(CALLBACKS, cloudflare_access_mcp_owner_portal_extra_redirect_uris=[OS_CALLBACK])
+
+
+def test_olympus_os_portal_redirect_additive(roles_path):
+    """olympus-os W4: from the configuration after W3 (settled), adding the Olympus OS MCP portal Gatekeeper's callback
+    writes exactly one PUT of the owner portal's mcp_portal application, whose body differs from the current object
+    only in the DCR allowed_uris, which keep https://claude.ai/* and gain the callback. Nothing else is written."""
+    runs = [
+        {"name": "w3-apply", "extra": CALLBACKS},
+        {"name": "w3-again", "extra": CALLBACKS},
+        {"name": "w4-check", "extra": W4, "check": True},
+        {"name": "w4-apply", "extra": W4},
+        {"name": "w4-again", "extra": W4},
+    ]
+    fake = FakeCloudflare()
+    httpd = serve(fake)
+    got, before = {}, None
+    try:
+        for run in runs:
+            if run["name"] == "w4-apply":
+                before = copy.deepcopy(fake.state)
+            start = len(fake.log)
+            extra = dict(run["extra"], cloudflare_access_mcp_portal_enabled=True)
+            stdout, ops = run_play(httpd.server_address[1], extra, roles_path, run.get("check", False))
+            got[run["name"]] = {"requests": fake.log[start:], "stdout": stdout, "op": ops}
+    finally:
+        httpd.shutdown()
+    check(writes(got["w3-again"]["requests"]) == [], "os_portal_before_settled: the configuration after W3 is idempotent",
+          write_paths(got["w3-again"]["requests"]))
+    check(writes(got["w4-check"]["requests"]) == [] and got["w4-check"]["op"] == [],
+          "os_portal_check_writes_nothing: --check makes no write", write_paths(got["w4-check"]["requests"]))
+    w = writes(got["w4-apply"]["requests"])
+    owner = next((a for a in before["apps"] if a.get("type") == "mcp_portal" and a.get("domain") == "mcp.nwlnexus.io"),
+                 {})
+    check([(r["method"], r["path"].split("?")[0].replace("/accounts/" + ACCT, "")) for r in w]
+          == [("PUT", "/access/apps/" + owner.get("id", "?"))] and got["w4-apply"]["op"] == [],
+          "os_portal_additive: the only write is one PUT of the owner portal's application", write_paths(w))
+    body = json.loads(w[0]["body"]) if w else {}
+    old_dcr = owner.get("oauth_configuration", {}).get("dynamic_client_registration", {})
+    new_dcr = body.get("oauth_configuration", {}).get("dynamic_client_registration", {})
+    check(old_dcr.get("allowed_uris") == ["https://claude.ai/*"]
+          and new_dcr.get("allowed_uris") == ["https://claude.ai/*", OS_CALLBACK],
+          "os_portal_uris: allowed_uris keep https://claude.ai/* and gain only the Olympus OS callback",
+          {"before": old_dcr.get("allowed_uris"), "after": new_dcr.get("allowed_uris")})
+    strip = lambda a: {k: v for k, v in a.items() if k not in ("id", "aud")}
+    same_dcr = dict(old_dcr, allowed_uris=new_dcr.get("allowed_uris"))
+    expected = dict(strip(owner), oauth_configuration=dict(owner.get("oauth_configuration", {}),
+                                                            dynamic_client_registration=same_dcr))
+    check(strip(body) == expected,
+          "os_portal_nothing_else: policies, lifetimes, localhost/loopback and every other field are unchanged",
+          {"before": strip(owner), "after": strip(body)})
+    others = [a for a in before["apps"] if a.get("id") != owner.get("id")]
+    after_others = [a for a in fake.state["apps"] if a.get("id") != owner.get("id")]
+    check(others == after_others and before["policies"] == fake.state["policies"]
+          and before["mcp_servers"] == fake.state["mcp_servers"] and before["mcp_portals"] == fake.state["mcp_portals"],
+          "os_portal_others_unchanged: memory, k8s-mcp, cluster-mcp and every other application, policy, server and "
+          "portal are byte-identical")
+    check(writes(got["w4-again"]["requests"]) == [], "os_portal_idempotent: the second run writes nothing",
+          write_paths(got["w4-again"]["requests"]))
+
+
 def test_portal_needs_memory(roles_path):
     only_k8s = {"cloudflare_access_applications": "{{ [cloudflare_access_k8s_mcp_app] }}"}
     got, _ = run_scenario("portal-on", roles_path, only_k8s, [{"name": "fail", "extra": {}, "expect_fail": True}])
@@ -759,6 +821,7 @@ def main():
     test_portal_needs_memory(args.roles_path)
     test_olympus_os_additive(args.roles_path)
     test_litellm_additive(args.roles_path)
+    test_olympus_os_portal_redirect_additive(args.roles_path)
     test_mcp_lists(args.roles_path)
     test_mcp_refusals(args.roles_path)
     if FAILURES:

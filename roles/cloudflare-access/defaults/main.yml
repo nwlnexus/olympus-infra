@@ -360,13 +360,21 @@ cloudflare_access_mcp_portal_hostname: "mcp.nwlnexus.io"
 # off | opt_in | default_on | enforced. Off: Code Mode would hide the tool names the guard matches.
 cloudflare_access_mcp_portal_code_mode: "off"
 cloudflare_access_mcp_portal_app_name: "mcp-portal-owner"
-# The owner portal: memory, k8s and cluster, for claude.ai and Claude Code.
+# Extra DCR redirect URIs of the owner portal's mcp_portal application, added to the shared default
+# (cloudflare_access_mcp_portal_oauth_allowed_redirect_uris, which keeps https://claude.ai/*). Empty in the role; the
+# playbook adds the Olympus OS MCP portal Gatekeeper's callback (nwlnexus/olympus-os W4). Additive only: the
+# default list stays in front, so claude.ai and the localhost/loopback flags are never narrowed.
+cloudflare_access_mcp_owner_portal_extra_redirect_uris: []
+# The owner portal: memory, k8s and cluster, for claude.ai, Claude Code and Olympus OS.
 cloudflare_access_mcp_owner_portal:
   id: "{{ cloudflare_access_mcp_portal_id }}"
   name: "{{ cloudflare_access_mcp_portal_name }}"
   hostname: "{{ cloudflare_access_mcp_portal_hostname }}"
   code_mode: "{{ cloudflare_access_mcp_portal_code_mode }}"
   app_name: "{{ cloudflare_access_mcp_portal_app_name }}"
+  oauth_allowed_redirect_uris: >-
+    {{ cloudflare_access_mcp_portal_oauth_allowed_redirect_uris
+       + cloudflare_access_mcp_owner_portal_extra_redirect_uris }}
   dns_comment: "MCP server portal (olympus-infra roles/cloudflare-access, olympus-sdk#923)"
   servers:
     - server_id: "{{ cloudflare_access_mcp_server_id }}"

@@ -861,6 +861,67 @@ def test_host_mcp_additive(roles_path):
           write_paths(got["w11-again"]["requests"]))
 
 
+HEIMDALL_IDP = "00000000-0000-4000-8000-00000000e012"  # plan.yml's made-up Heimdall login method ID
+PRE_W12 = dict(W11, cloudflare_access_olympus_os_allowed_idps=[])
+
+
+def test_olympus_os_heimdall(roles_path):
+    """olympus-os W12: from the configuration after W11 (olympus-os on the role-wide login methods, settled), giving
+    olympus-os its own allowed_idps (the Heimdall login method) writes exactly one update of the olympus-os
+    application: allowed_idps and auto_redirect_to_identity, nothing else. The placeholder default is refused."""
+    runs = [
+        {"name": "w11-apply", "extra": PRE_W12},
+        {"name": "w11-again", "extra": PRE_W12},
+        {"name": "w12-check", "extra": W11, "check": True},
+        {"name": "w12-apply", "extra": W11},
+        {"name": "w12-again", "extra": W11},
+    ]
+    fake = FakeCloudflare()
+    httpd = serve(fake)
+    got, before = {}, None
+    try:
+        for run in runs:
+            if run["name"] == "w12-apply":
+                before = copy.deepcopy(fake.state)
+            start = len(fake.log)
+            extra = dict(run["extra"], cloudflare_access_mcp_portal_enabled=True)
+            stdout, ops = run_play(httpd.server_address[1], extra, roles_path, run.get("check", False))
+            got[run["name"]] = {"requests": fake.log[start:], "stdout": stdout, "op": ops}
+    finally:
+        httpd.shutdown()
+    check(writes(got["w11-again"]["requests"]) == [], "heimdall_before_settled: the configuration after W11 is "
+          "idempotent", write_paths(got["w11-again"]["requests"]))
+    check(writes(got["w12-check"]["requests"]) == [] and got["w12-check"]["op"] == [],
+          "heimdall_check_writes_nothing: --check makes no write", write_paths(got["w12-check"]["requests"]))
+    w = writes(got["w12-apply"]["requests"])
+    old = next(a for a in before["apps"] if a.get("name") == "olympus-os")
+    check([(r["method"], r["path"].split("?")[0].replace("/accounts/" + ACCT, "")) for r in w]
+          == [("PUT", "/access/apps/" + old["id"])] and got["w12-apply"]["op"] == [],
+          "heimdall_one_write: the only write is one update of the olympus-os application", write_paths(w))
+    new = next(a for a in fake.state["apps"] if a.get("name") == "olympus-os")
+    check(new.get("allowed_idps") == [HEIMDALL_IDP] and new.get("auto_redirect_to_identity") is True
+          and old.get("allowed_idps") == [] and old.get("auto_redirect_to_identity") is False,
+          "heimdall_login_method: olympus-os goes from every login method to Heimdall only, with auto-redirect",
+          {"before": old, "after": new})
+    changed = {k for k in set(old) | set(new) if old.get(k) != new.get(k)}
+    check(changed == {"allowed_idps", "auto_redirect_to_identity"},
+          "heimdall_app_otherwise_unchanged: nothing else in the olympus-os application changes", sorted(changed))
+    others = lambda state: [a for a in state["apps"] if a.get("name") != "olympus-os"]
+    check(others(fake.state) == others(before)
+          and {k: v for k, v in fake.state.items() if k != "apps"} == {k: v for k, v in before.items() if k != "apps"},
+          "heimdall_others_unchanged: every other application, policy, token, MCP server and portal, the DNS records "
+          "and the tunnel are byte-identical")
+    check(writes(got["w12-again"]["requests"]) == [], "heimdall_idempotent: the second run writes nothing",
+          write_paths(got["w12-again"]["requests"]))
+
+    placeholder = dict(W11, cloudflare_access_olympus_os_allowed_idps=["REPLACE-WITH-HEIMDALL-LOGIN-METHOD-ID"])
+    got, _ = run_scenario("portal-on", roles_path, placeholder, [{"name": "fail", "extra": {}, "expect_fail": True}])
+    run = got["fail"]
+    check(run["requests"] == [] and run["op"] == [] and "not an identity provider ID" in run["stdout"],
+          "heimdall_placeholder_refused: the placeholder ID stops the run before any request (%d made)"
+          % len(run["requests"]), run["stdout"][-2000:])
+
+
 def test_portal_needs_memory(roles_path):
     only_k8s = {"cloudflare_access_applications": "{{ [cloudflare_access_k8s_mcp_app] }}"}
     got, _ = run_scenario("portal-on", roles_path, only_k8s, [{"name": "fail", "extra": {}, "expect_fail": True}])
@@ -894,6 +955,7 @@ def main():
     test_litellm_additive(args.roles_path)
     test_olympus_os_portal_redirect_additive(args.roles_path)
     test_host_mcp_additive(args.roles_path)
+    test_olympus_os_heimdall(args.roles_path)
     test_mcp_lists(args.roles_path)
     test_mcp_refusals(args.roles_path)
     if FAILURES:

@@ -169,6 +169,12 @@
           - _cfa_applications[3].dns_zone == 'nwlnexus.io'
           - "_cfa_applications[3].backend_env == {'team_domain': 'access.issuer', 'aud': 'access.audience'}"
           - _cfa_applications[3].owner_policy
+          # olympus-os W12: Heimdall is its only login method (a placeholder until the owner sets the ID);
+          # every other application keeps the role-wide list.
+          - _cfa_applications[3].allowed_idps == cloudflare_access_olympus_os_allowed_idps
+          - _cfa_applications[3].allowed_idps | length == 1
+          - _cfa_applications | rejectattr('name', 'equalto', 'olympus-os') | map(attribute='allowed_idps')
+            | unique | list == [cloudflare_access_allowed_idps]
           # litellm (olympus-os W3): the cluster LiteLLM for Cloudflare OS, service token only, no Managed OAuth.
           - _cfa_applications | length == 6
           - _cfa_applications[4].name == 'litellm'

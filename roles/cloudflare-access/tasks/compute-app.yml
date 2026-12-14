@@ -17,8 +17,8 @@
           uri: "{{ _cfa_a.domain }}"
       session_duration: "{{ _cfa_a.session_duration }}"
       app_launcher_visible: false
-      allowed_idps: "{{ cloudflare_access_allowed_idps }}"
-      auto_redirect_to_identity: "{{ cloudflare_access_allowed_idps | length == 1 }}"
+      allowed_idps: "{{ _cfa_a.allowed_idps | default(cloudflare_access_allowed_idps) }}"
+      auto_redirect_to_identity: "{{ _cfa_a.allowed_idps | default(cloudflare_access_allowed_idps) | length == 1 }}"
       http_only_cookie_attribute: true
       same_site_cookie_attribute: lax
       # CORS preflights are not let through unauthenticated: the gateway answers no CORS at all.

@@ -324,7 +324,7 @@ cloudflare_access_host_mcp_app:
 # method created in the Zero Trust dashboard), so it redirects straight to it. Google stays an account login method
 # (the other applications, and the break-glass: tick it on this application in the dashboard). The value is the
 # login method's ID, not a secret. Until it is set the run refuses before any request (apply.yml).
-cloudflare_access_olympus_os_allowed_idps: ["REPLACE-WITH-HEIMDALL-LOGIN-METHOD-ID"]
+cloudflare_access_olympus_os_allowed_idps: ["c63ebfa7-398c-4a57-8cee-54fb524b049f"]
 # Worker (origin worker: no tunnel rule, no CNAME; `pnpm cf-os deploy` creates the Worker custom domain, which
 # owns DNS and TLS). Owner only, like the other applications (its own <prefix>allow-owner policy from
 # cloudflare_access_owner_emails), no service tokens. It is never an OAuth client target: no redirect URIs,

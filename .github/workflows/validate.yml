@@ -130,3 +130,7 @@ jobs:
           # equal the fixture recorded before several applications, and k8s-mcp is planned and idempotent; olympus-sdk#929:
           # the MCP server and portal lists from the live-like state (existing objects unchanged, k8s added to owner).
           python3 tests/cloudflare-access/plan_test.py
+          # olympus-infra#180: `op item edit` that reports a 404 after the write is a success only if a read-back matches.
+          ansible-playbook -i tests/cloudflare-access/inventory.yml tests/cloudflare-access/op-edit.yml
+          # olympus-infra#178: the R2 token lookup reads every page of the account token list.
+          python3 tests/cloudflare-r2/fake_api.py

@@ -1,0 +1,22 @@
+---
+# Driven by fake_api.py (it passes `api`, the local fake API). No token, no real API.
+- name: Find the bucket token across token pages
+  hosts: all
+  gather_facts: false
+  vars_files:
+    - ../../roles/cloudflare-r2/defaults/main.yml
+  tasks:
+    - name: Set the fake API
+      ansible.builtin.set_fact:
+        _r2_acct: "{{ api }}/accounts/x"
+        _r2_headers: {Authorization: "Bearer not-a-token"}
+
+    - name: Run the lookup
+      ansible.builtin.include_tasks: ../../roles/cloudflare-r2/tasks/find-token.yml
+
+    - name: The token on page 3 was found
+      ansible.builtin.assert:
+        that:
+          - _r2_token_id == 'c2'
+          - _r2_tokens_all | length == 6
+        quiet: true

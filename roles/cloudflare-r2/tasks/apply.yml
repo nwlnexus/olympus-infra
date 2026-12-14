@@ -98,21 +98,8 @@
 # ------------------------------------------------------------------------------------------------------
 # 3. Bucket-scoped API token and its S3 credential in 1Password.
 # ------------------------------------------------------------------------------------------------------
-- name: List account API tokens
-  ansible.builtin.uri:
-    url: "{{ _r2_acct }}/tokens?per_page=50"
-    method: GET
-    headers: "{{ _r2_headers }}"
-    status_code: 200
-  register: _r2_tokens
-  check_mode: false
-  no_log: true
-
-- name: Find the bucket token
-  ansible.builtin.set_fact:
-    _r2_token_id: >-
-      {{ (_r2_tokens.json.result | default([], true)
-          | selectattr('name', 'equalto', cloudflare_r2_token_name) | map(attribute='id') | list + [''])[0] }}
+- name: Find the bucket token among the account API tokens (all pages)
+  ansible.builtin.include_tasks: find-token.yml
 
 - name: "Look up the 1Password item {{ cloudflare_r2_op_item }}"
   ansible.builtin.command:

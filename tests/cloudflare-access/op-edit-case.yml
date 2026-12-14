@@ -1,0 +1,22 @@
+---
+# Helper for op-edit.yml: one case of the 404 handling.
+- name: Run the edit
+  environment:
+    FAKE_EDIT_RC: "{{ _case.rc }}"
+    FAKE_EDIT_ERR: "{{ _case.err }}"
+    FAKE_ITEM: "{{ _case.item }}"
+    FAKE_GET_RC: "{{ _case.get_rc }}"
+  block:
+    - name: "{{ _case.name }}"
+      ansible.builtin.include_tasks: ../../roles/cloudflare-access/tasks/op-edit.yml
+      vars:
+        cloudflare_access_op_cmd: "{{ _fake_op }}"
+        _cfa_oe_item: test-item
+        _cfa_oe_fields: "{{ _fields }}"
+        _cfa_oe_argv: "{{ _fake_op + ['item', 'edit', 'test-item', '--vault=v'] + _fields }}"
+
+- name: "Result for: {{ _case.name }}"
+  ansible.builtin.assert:
+    that: (_cfa_oe_result.rc | int == 0) == (_case.ok | bool)
+    fail_msg: "expected success={{ _case.ok }}, got rc {{ _cfa_oe_result.rc }}"
+    quiet: true

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Fake `op` for op-edit.yml: `item edit` exits FAKE_EDIT_RC with FAKE_EDIT_ERR; `item get` prints $FAKE_ITEM and
+# exits FAKE_GET_RC (default 0). Nothing else is supported; no network, no 1Password.
+case "$1 $2" in
+  "item edit") [ -n "$FAKE_EDIT_ERR" ] && echo "$FAKE_EDIT_ERR" >&2; exit "${FAKE_EDIT_RC:-0}" ;;
+  "item get") printf '%s\n' "$FAKE_ITEM"; exit "${FAKE_GET_RC:-0}" ;;
+esac
+echo "fake-op: unsupported: $*" >&2
+exit 99

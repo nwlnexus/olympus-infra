@@ -1,0 +1,31 @@
+---
+# Offline test of roles/cloudflare-access/tasks/op-edit.yml (olympus-infra#180) against a fake `op`
+# (tests/cloudflare-access/bin/fake-op). `op item edit` can report a 404 after the write went through; the
+# role then reads the item back and succeeds only if the written fields are there with the written values.
+#
+#   ansible-playbook -i tests/cloudflare-access/inventory.yml tests/cloudflare-access/op-edit.yml
+- name: op item edit 404 handling
+  hosts: all
+  gather_facts: false
+  vars_files:
+    - ../../roles/cloudflare-access/defaults/main.yml
+  vars:
+    _fake_op: ["{{ playbook_dir }}/bin/fake-op"]
+    _fields: ["h-id[text]=abc", "h-secret[password]=s3cret"]
+    _item_ok: '{"fields":[{"label":"h-id","value":"abc"},{"label":"h-secret","value":"s3cret"},{"label":"other","value":"x"},{"label":"notes"}]}'
+    _item_old: '{"fields":[{"label":"h-id","value":"abc"},{"label":"h-secret","value":"OLD"}]}'
+    _item_part: '{"fields":[{"label":"h-id","value":"abc"}]}'
+    _cases:
+      - {name: edit ok, rc: 0, err: "", item: "{{ _item_old }}", get_rc: 0, ok: true}
+      - {name: 404 and the item holds the new values, rc: 1, err: "[ERROR] 404 Not Found", item: "{{ _item_ok }}", get_rc: 0, ok: true}
+      - {name: 404 and a field still has the old value, rc: 1, err: "[ERROR] 404 Not Found", item: "{{ _item_old }}", get_rc: 0, ok: false}
+      - {name: 404 and a field is missing, rc: 1, err: "[ERROR] 404 Not Found", item: "{{ _item_part }}", get_rc: 0, ok: false}
+      - {name: 404 and the read-back fails, rc: 1, err: "[ERROR] 404 Not Found", item: "", get_rc: 1, ok: false}
+      - {name: another failure is never excused even if the item matches, rc: 1, err: "[ERROR] 403 Forbidden", item: "{{ _item_ok }}", get_rc: 0, ok: false}
+  tasks:
+    - name: Run each case
+      ansible.builtin.include_tasks: op-edit-case.yml
+      loop: "{{ _cases }}"
+      loop_control:
+        loop_var: _case
+        label: "{{ _case.name }}"

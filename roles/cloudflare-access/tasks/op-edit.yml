@@ -1,0 +1,45 @@
+---
+# `op item edit` with a check for the 404 that op sometimes reports after the write already went through
+# (seen with the workstation service account). Inputs:
+#   _cfa_oe_argv    the full argv of the edit, field assignments last
+#   _cfa_oe_fields  the `label[type]=value` assignments in it
+# Result: `_cfa_oe_result` (rc, stderr), what the caller should judge. A failure other than a 404 is returned as it
+# is. After a 404 the item is read back; the run counts as a success only if every written field is there with
+# the written value, otherwise the original failure is returned. Every task is no_log (the values are secrets).
+
+- name: Edit the 1Password item
+  ansible.builtin.command:
+    argv: "{{ _cfa_oe_argv }}"
+  register: _cfa_oe
+  changed_when: true
+  failed_when: false
+  no_log: true
+
+- name: Read the item back after a 404
+  ansible.builtin.command:
+    argv: "{{ cloudflare_access_op_cmd + ['item', 'get', _cfa_oe_item, '--vault=' ~ cloudflare_access_op_vault, '--format=json'] }}"
+  register: _cfa_oe_get
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - _cfa_oe.rc != 0
+    - "'404' in (_cfa_oe.stderr | default(''))"
+
+- name: Judge the edit
+  ansible.builtin.set_fact:
+    _cfa_oe_result:
+      rc: "{{ 0 if _cfa_oe_written else _cfa_oe.rc }}"
+      stderr: "{{ '' if _cfa_oe_written else _cfa_oe.stderr | default('') }}"
+  vars:
+    _cfa_oe_have: >-
+      {{ ((_cfa_oe_get.stdout | default('{}', true) | from_json).fields | default([], true))
+         | selectattr('label', 'defined') | selectattr('value', 'defined')
+         | items2dict(key_name='label', value_name='value') if (_cfa_oe_get.rc | default(1)) == 0 else {} }}
+    _cfa_oe_have_pairs: "{{ _cfa_oe_have.keys() | zip(_cfa_oe_have.values()) | map('join', '=') | list }}"
+    # `label[type]=value` -> `label=value`, to compare with what the item holds.
+    _cfa_oe_want_pairs: "{{ _cfa_oe_fields | map('regex_replace', '^([^\\[=]*)(\\[[^\\]]*\\])?=', '\\1=') | list }}"
+    _cfa_oe_written: >-
+      {{ _cfa_oe.rc == 0 or ((_cfa_oe_get.rc | default(1)) == 0 and (_cfa_oe_want_pairs | length) > 0
+                             and (_cfa_oe_want_pairs | difference(_cfa_oe_have_pairs) | length) == 0) }}
+  no_log: true

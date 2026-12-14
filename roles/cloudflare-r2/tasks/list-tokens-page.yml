@@ -1,0 +1,28 @@
+---
+# One page of GET accounts/<id>/tokens (page number in the fact _r2_tokens_page). Adds it to _r2_tokens_all, then
+# reads the next page while result_info.total_pages says there is one, up to cloudflare_r2_token_max_pages.
+- name: "List account API tokens, page {{ _r2_tokens_page }}"
+  ansible.builtin.uri:
+    url: "{{ _r2_acct }}/tokens?per_page=50&page={{ _r2_tokens_page }}"
+    method: GET
+    headers: "{{ _r2_headers }}"
+    status_code: 200
+  register: _r2_tokens
+  check_mode: false
+  no_log: true
+
+- name: Add the page to the list
+  ansible.builtin.set_fact:
+    _r2_tokens_all: "{{ _r2_tokens_all + (_r2_tokens.json.result | default([], true)) }}"
+    _r2_tokens_pages: "{{ (_r2_tokens.json.result_info | default({}, true)).total_pages | default(1, true) }}"
+  no_log: true
+
+- name: Is there a next page
+  ansible.builtin.set_fact:
+    _r2_tokens_more: >-
+      {{ (_r2_tokens_page | int) < (_r2_tokens_pages | int) and (_r2_tokens_page | int) < (cloudflare_r2_token_max_pages | int) }}
+    _r2_tokens_page: "{{ (_r2_tokens_page | int) + 1 }}"
+
+- name: Read the next page
+  ansible.builtin.include_tasks: list-tokens-page.yml
+  when: _r2_tokens_more | bool

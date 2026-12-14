@@ -66,23 +66,23 @@
   when: not (_cfa_op_item_exists | bool)
 
 - name: "Write into the 1Password item the token of {{ _cfa_host }}"
-  ansible.builtin.command:
-    argv: >-
+  ansible.builtin.include_tasks: op-edit.yml
+  vars:
+    _cfa_oe_item: "{{ _cfa_a.op_item }}"
+    _cfa_oe_fields: "{{ _cfa_op_fields }}"
+    _cfa_oe_argv: >-
       {{ cloudflare_access_op_cmd + ['item', 'edit', _cfa_a.op_item,
           '--vault=' ~ cloudflare_access_op_vault] + _cfa_op_fields }}
-  register: _cfa_op_edit
-  changed_when: true
-  failed_when: false
-  no_log: true
   when: _cfa_op_item_exists | bool
 
 # The write tasks above are no_log (their argv carries the secret), which also hid op's error message.
+# A 404 after the edit is checked in op-edit.yml (read back; a success only if the fields match).
 # Show op's stderr with every field value replaced, so a failed write says why.
 - name: "Stop if the 1Password write for {{ _cfa_host }} failed (op's message, values redacted)"
   ansible.builtin.fail:
     msg: "op exited {{ _cfa_op_result.rc }}: {{ _cfa_op_result.stderr | default('') | regex_replace(_cfa_op_values, '<redacted>') | trim }}"
   vars:
-    _cfa_op_result: "{{ _cfa_op_edit if (_cfa_op_item_exists | bool) else _cfa_op_create }}"
+    _cfa_op_result: "{{ _cfa_oe_result if (_cfa_op_item_exists | bool) else _cfa_op_create }}"
     _cfa_op_values: "{{ _cfa_op_fields | map('regex_replace', '^[^=]*=', '') | map('regex_escape') | join('|') }}"
   when: (_cfa_op_result.rc | default(0)) != 0
 

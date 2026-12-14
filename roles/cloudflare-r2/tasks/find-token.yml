@@ -1,0 +1,24 @@
+---
+# Sets _r2_token_id (empty when there is no token named cloudflare_r2_token_name). Needs _r2_acct and _r2_headers.
+# Cloudflare pages this list (result_info.page / total_pages): follow it until every token is seen.
+- name: List account API tokens
+  ansible.builtin.set_fact:
+    _r2_tokens_all: []
+    _r2_tokens_pages: 1
+    _r2_tokens_page: 1
+  no_log: true
+
+- name: Read the pages of account API tokens
+  ansible.builtin.include_tasks: list-tokens-page.yml
+
+- name: Check that every page of tokens was read
+  ansible.builtin.assert:
+    that: (_r2_tokens_pages | int) <= (cloudflare_r2_token_max_pages | int)
+    fail_msg: The account has more token pages than cloudflare_r2_token_max_pages; raise it.
+    quiet: true
+
+- name: Find the bucket token
+  ansible.builtin.set_fact:
+    _r2_token_id: >-
+      {{ (_r2_tokens_all
+          | selectattr('name', 'equalto', cloudflare_r2_token_name) | map(attribute='id') | list + [''])[0] }}

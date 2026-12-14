@@ -25,6 +25,8 @@ cloudflare_r2_storage_class: "Standard"
 #   Account  Account API Tokens   Edit   (create/roll the bucket-scoped token)
 # With no token resolvable the role warns and skips (never fails the play).
 cloudflare_r2_api_token: ""
+# Upper bound on pages (50 tokens each) read from the account token list; the play stops rather than miss one.
+cloudflare_r2_token_max_pages: 100
 cloudflare_r2_cf_token_op_item: "cloudflare-account"
 cloudflare_r2_cf_token_op_field: "r2_admin_api_token"
 cloudflare_r2_cf_token_op_vault: "CI"

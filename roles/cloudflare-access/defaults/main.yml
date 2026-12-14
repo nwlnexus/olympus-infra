@@ -55,6 +55,7 @@ cloudflare_access_app_domain: "memory.nwlnexus.io"
 cloudflare_access_session_duration: "24h"
 # Identity providers allowed for allow-owner (UUIDs from Zero Trust > Settings > Authentication).
 # Empty = every IdP configured in the account. Spec 5.6 names Google: set its id here.
+# The role-wide default; an application's own allowed_idps key replaces it (olympus-os uses Heimdall only).
 cloudflare_access_allowed_idps: []
 
 # OWNER-SUPPLIED, NOT COMMITTED (this repository is public): the e-mail address(es) the allow-owner
@@ -166,6 +167,8 @@ cloudflare_access_dns_zone: "nwlnexus.io"
 #   session_duration: cloudflare_access_session_duration                    Access session
 #   oauth_access_token_lifetime: cloudflare_access_oauth_access_token_lifetime    OAuth access token
 #   oauth_grant_session_duration: cloudflare_access_oauth_grant_session_duration  OAuth refresh grant
+#   allowed_idps: cloudflare_access_allowed_idps        login methods (IdP UUIDs); exactly one also turns on
+#                                                       auto_redirect_to_identity
 # cloudflare_access_rotate_hosts / _refresh_hosts are host names; they act on every entry that lists the host.
 #
 # Removing an entry deletes nothing: its application, policies, tokens, DNS record and tunnel rule stay
@@ -317,6 +320,11 @@ cloudflare_access_host_mcp_app:
   backend_config: "the edge Worker's vars in olympus-sdk packages/iris/wrangler.jsonc"
 
 # Cloudflare OS (nwlnexus/olympus-os, W2): a browser app on os.nwlnexus.io, served by the olympus-os-router
+# olympus-os W12: the olympus-os application's only login method is Heimdall (the Olympus sign-in, an OIDC login
+# method created in the Zero Trust dashboard), so it redirects straight to it. Google stays an account login method
+# (the other applications, and the break-glass: tick it on this application in the dashboard). The value is the
+# login method's ID, not a secret. Until it is set the run refuses before any request (apply.yml).
+cloudflare_access_olympus_os_allowed_idps: ["REPLACE-WITH-HEIMDALL-LOGIN-METHOD-ID"]
 # Worker (origin worker: no tunnel rule, no CNAME; `pnpm cf-os deploy` creates the Worker custom domain, which
 # owns DNS and TLS). Owner only, like the other applications (its own <prefix>allow-owner policy from
 # cloudflare_access_owner_emails), no service tokens. It is never an OAuth client target: no redirect URIs,
@@ -330,6 +338,7 @@ cloudflare_access_olympus_os_app:
   origin: worker
   service_token_hosts: []
   oauth_allowed_redirect_uris: []
+  allowed_idps: "{{ cloudflare_access_olympus_os_allowed_idps }}"
   backend_env: {team_domain: access.issuer, aud: access.audience}
   backend_config: "nwlnexus/olympus-os deployment.jsonc (access.issuer, access.audience)"
 

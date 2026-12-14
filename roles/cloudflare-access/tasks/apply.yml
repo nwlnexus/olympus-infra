@@ -32,6 +32,19 @@
 - name: Fill in the application list
   ansible.builtin.include_tasks: compute-applications.yml
 
+- name: Every login method is a real IdP ID
+  # An IdP ID is a UUID (Zero Trust > Settings > Authentication). A placeholder, such as olympus-os's before the
+  # Heimdall login method exists, stops the run here, before any request.
+  ansible.builtin.assert:
+    that: >-
+      ((_cfa_applications | map(attribute='allowed_idps') | flatten) + cloudflare_access_allowed_idps)
+      | reject('match', '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+      | list | length == 0
+    fail_msg: >-
+      An allowed_idps entry is not an identity provider ID (a UUID). Set cloudflare_access_olympus_os_allowed_idps
+      to the Heimdall login method's ID (Zero Trust > Settings > Authentication) before running.
+    quiet: true
+
 - name: The MCP portal needs the memory application in the list
   # mcp.yml uses memory's allow-owner policy and domain (cloudflare_access_policy_prefix / _app_domain).
   # Checked before any request, so a run with the portal on and memory removed changes nothing.

@@ -795,8 +795,12 @@ def test_olympus_os_portal_redirect_additive(roles_path):
 
 
 HOST_MCP_CALLBACK = "https://os.nwlnexus.io/gatekeeper/mcp/oauth"
+# The application list before the W12 follow-up added iris: every application but iris.
+PRE_IRIS_APPS = ("{{ [cloudflare_access_memory_app, cloudflare_access_k8s_mcp_app, cloudflare_access_cluster_mcp_app,"
+                 " cloudflare_access_olympus_os_app, cloudflare_access_litellm_app, cloudflare_access_host_mcp_app] }}")
 W11 = dict(CALLBACKS, cloudflare_access_mcp_owner_portal_extra_redirect_uris=[OS_CALLBACK],
-           cloudflare_access_host_mcp_oauth_allowed_redirect_uris=[HOST_MCP_CALLBACK])
+           cloudflare_access_host_mcp_oauth_allowed_redirect_uris=[HOST_MCP_CALLBACK],
+           cloudflare_access_applications=PRE_IRIS_APPS)
 
 
 def test_host_mcp_additive(roles_path):
@@ -922,6 +926,68 @@ def test_olympus_os_heimdall(roles_path):
           % len(run["requests"]), run["stdout"][-2000:])
 
 
+IRIS = {k: v for k, v in W11.items() if k != "cloudflare_access_applications"}
+
+
+def test_iris_additive(roles_path):
+    """olympus-os W12 follow-up: from the configuration after W12 (settled), adding the iris entry writes exactly its
+    allow-owner policy and its Access application: app.nwlnexus.io, Heimdall the only login method with auto-redirect,
+    Managed OAuth off (origin worker: no tunnel rule, no DNS record; no token, no MCP write). Nothing else is written."""
+    runs = [
+        {"name": "w12-apply", "extra": W11},
+        {"name": "w12-again", "extra": W11},
+        {"name": "iris-check", "extra": IRIS, "check": True},
+        {"name": "iris-apply", "extra": IRIS},
+        {"name": "iris-again", "extra": IRIS},
+    ]
+    fake = FakeCloudflare()
+    httpd = serve(fake)
+    got, before = {}, None
+    try:
+        for run in runs:
+            if run["name"] == "iris-apply":
+                before = copy.deepcopy(fake.state)
+            start = len(fake.log)
+            extra = dict(run["extra"], cloudflare_access_mcp_portal_enabled=True)
+            stdout, ops = run_play(httpd.server_address[1], extra, roles_path, run.get("check", False))
+            got[run["name"]] = {"requests": fake.log[start:], "stdout": stdout, "op": ops}
+    finally:
+        httpd.shutdown()
+    check(writes(got["w12-again"]["requests"]) == [], "iris_before_settled: the configuration after W12 is idempotent",
+          write_paths(got["w12-again"]["requests"]))
+    check(writes(got["iris-check"]["requests"]) == [] and got["iris-check"]["op"] == [],
+          "iris_check_writes_nothing: --check makes no write", write_paths(got["iris-check"]["requests"]))
+    w = writes(got["iris-apply"]["requests"])
+    shape = [(r["method"], r["path"].split("?")[0].rsplit("/", 2)[-2:], json.loads(r["body"]).get("name")) for r in w]
+    check(shape == [("POST", ["access", "policies"], "iris-allow-owner"),
+                    ("POST", ["access", "apps"], "iris")] and got["iris-apply"]["op"] == [],
+          "iris_additive: the only writes are the iris-allow-owner policy and the iris application", write_paths(w))
+    pols = bodies(w, "POST", "/access/policies")
+    check(pols == [{"name": "iris-allow-owner", "decision": "allow",
+                    "include": [{"email": {"email": "owner@example.invalid"}}], "exclude": [], "require": []}],
+          "iris_policy: exactly one reusable policy, iris-allow-owner (Allow, owner)", pols)
+    apps = bodies(w, "POST", "/access/apps")
+    a = apps[0] if apps else {}
+    check(a.get("name") == "iris" and a.get("type") == "self_hosted"
+          and a.get("destinations") == [{"type": "public", "uri": "app.nwlnexus.io"}]
+          and a.get("policies") == [{"id": "pol-iris-allow-owner", "precedence": 1}]
+          and a.get("allowed_idps") == [HEIMDALL_IDP] and a.get("auto_redirect_to_identity") is True
+          and a.get("oauth_configuration") == {"enabled": False},
+          "iris_app: self-hosted on app.nwlnexus.io, allow-owner only, Heimdall only with auto-redirect, Managed OAuth "
+          "off", a)
+    check(before["apps"] == [x for x in fake.state["apps"] if x.get("name") != "iris"]
+          and before["policies"] == [p for p in fake.state["policies"] if p.get("name") != "iris-allow-owner"]
+          and {k: v for k, v in before.items() if k not in ("apps", "policies")}
+          == {k: v for k, v in fake.state.items() if k not in ("apps", "policies")},
+          "iris_others_unchanged: every other application, policy, token, MCP server and portal, the DNS records and "
+          "the tunnel are byte-identical")
+    out = got["iris-apply"]["stdout"]
+    check("iris: APP_ACCESS_AUD" in out, "iris_aud_printed: the apply prints iris's AUD for the edge Worker",
+          out[-2000:])
+    check(writes(got["iris-again"]["requests"]) == [], "iris_idempotent: the second run writes nothing",
+          write_paths(got["iris-again"]["requests"]))
+
+
 def test_portal_needs_memory(roles_path):
     only_k8s = {"cloudflare_access_applications": "{{ [cloudflare_access_k8s_mcp_app] }}"}
     got, _ = run_scenario("portal-on", roles_path, only_k8s, [{"name": "fail", "extra": {}, "expect_fail": True}])
@@ -956,6 +1022,7 @@ def main():
     test_olympus_os_portal_redirect_additive(args.roles_path)
     test_host_mcp_additive(args.roles_path)
     test_olympus_os_heimdall(args.roles_path)
+    test_iris_additive(args.roles_path)
     test_mcp_lists(args.roles_path)
     test_mcp_refusals(args.roles_path)
     if FAILURES:

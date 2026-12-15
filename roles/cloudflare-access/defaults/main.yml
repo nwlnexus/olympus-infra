@@ -180,6 +180,7 @@ cloudflare_access_applications:
   - "{{ cloudflare_access_olympus_os_app }}"
   - "{{ cloudflare_access_litellm_app }}"
   - "{{ cloudflare_access_host_mcp_app }}"
+  - "{{ cloudflare_access_iris_app }}"
 
 cloudflare_access_memory_app:
   name: "{{ cloudflare_access_app_name }}"
@@ -317,6 +318,25 @@ cloudflare_access_host_mcp_app:
   service_token_hosts: []
   oauth_allowed_redirect_uris: "{{ cloudflare_access_host_mcp_oauth_allowed_redirect_uris }}"
   backend_env: {team_domain: CF_ACCESS_TEAM_DOMAIN, aud: HOST_MCP_ACCESS_AUD}
+  backend_config: "the edge Worker's vars in olympus-sdk packages/iris/wrangler.jsonc"
+
+# IRIS (olympus-os W12 follow-up, docs/plans/2026-12-15-w12-auth-bootstrap.md in nwlnexus/olympus-os): the IRIS
+# app on app.nwlnexus.io behind Access, signed in through Heimdall like olympus-os (same login method ID by default).
+# Origin worker (the iris Worker's custom domain owns DNS), owner only, no service tokens, no OAuth client and no
+# Managed OAuth (a browser app: no 401 challenge for non-browser clients). auth.* and api.* never get an Access
+# application (auth.* is the login method; api.* carries agent and token traffic). The apply prints APP_ACCESS_AUD
+# for olympus-sdk packages/iris/wrangler.jsonc; until IRIS verifies it, the app keeps its own Heimdall session gate.
+cloudflare_access_iris_allowed_idps: "{{ cloudflare_access_olympus_os_allowed_idps }}"
+cloudflare_access_iris_app:
+  name: "iris"
+  domain: "app.nwlnexus.io"
+  policy_prefix: "iris-"
+  origin: worker
+  service_token_hosts: []
+  oauth_allowed_redirect_uris: []
+  managed_oauth: false
+  allowed_idps: "{{ cloudflare_access_iris_allowed_idps }}"
+  backend_env: {team_domain: CF_ACCESS_TEAM_DOMAIN, aud: APP_ACCESS_AUD}
   backend_config: "the edge Worker's vars in olympus-sdk packages/iris/wrangler.jsonc"
 
 # Cloudflare OS (nwlnexus/olympus-os, W2): a browser app on os.nwlnexus.io, served by the olympus-os-router

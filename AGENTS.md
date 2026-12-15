@@ -20,7 +20,7 @@ olympus-infra/
 │   ├── traefik               # Traefik ingress (Helm, for standalone hosts)
 │   ├── cloudflared           # Cloudflare Tunnel daemon
 │   ├── cloudflared-k8s       # cloudflared as k8s Deployment (via Helm)
-│   ├── cloudflare-access     # API-only: Access apps/policies/service tokens, tunnel rules + DNS for memory.nwlnexus.io (olympus-sdk#736) and k8s-mcp.nwlnexus.io (#916), cluster-mcp + os.nwlnexus.io (Worker origins, olympus-os W2), llm.nwlnexus.io (LiteLLM, service token only, olympus-os W3), host-mcp (Worker origin, olympus-os W11); MCP servers memory + k8s, portals owner + hosts (#923, #929)
+│   ├── cloudflare-access     # API-only: Access apps/policies/service tokens, tunnel rules + DNS for memory.nwlnexus.io (olympus-sdk#736) and k8s-mcp.nwlnexus.io (#916), cluster-mcp + os.nwlnexus.io (Worker origins, olympus-os W2), llm.nwlnexus.io (LiteLLM, service token only, olympus-os W3), host-mcp (Worker origin, olympus-os W11), app.nwlnexus.io (IRIS, Worker origin, Heimdall only, olympus-os W12); MCP servers memory + k8s, portals owner + hosts (#923, #929)
 │   ├── flux                  # Flux CD bootstrap
 │   ├── eso-bootstrap         # ExternalSecret for cluster secrets
 │   ├── external-dns          # external-dns Helm deployment
@@ -241,6 +241,13 @@ Olympus OS's MCP Gatekeeper callback `https://os.nwlnexus.io/gatekeeper/mcp/oaut
 claude.ai, localhost, loopback and any MCP server on that host). The printed AUD goes to `HOST_MCP_ACCESS_AUD` in
 olympus-sdk `packages/iris/wrangler.jsonc`. `plan_test.py` `test_host_mcp_additive` pins the apply to the policy
 `host-mcp-allow-owner` and the application `host-mcp`.
+
+The IRIS app (nwlnexus/olympus-os W12 follow-up) gets application `iris` on `app.nwlnexus.io` (origin worker,
+owner only, no service tokens, no OAuth client, Managed OAuth off). Its only login method is Heimdall:
+`cloudflare_access_iris_allowed_idps` defaults to the olympus-os login method ID. The printed AUD goes to
+`APP_ACCESS_AUD` in olympus-sdk `packages/iris/wrangler.jsonc`. `auth.*` and `api.*` never get an Access
+application. `plan_test.py` `test_iris_additive` pins the apply to the policy `iris-allow-owner` and the
+application `iris`.
 
 ### Linux node QUIC tuning
 

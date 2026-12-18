@@ -33,6 +33,7 @@ DEFAULT_URL = "https://api.nwlnexus.io"
 PATH = "/v1/inventory/ansible"
 DEFAULT_TIMEOUT = 10.0
 MAX_BYTES = 64 * 1024 * 1024
+USER_AGENT = "olympus-infra-inventory/1"
 LOOPBACK = ("localhost", "127.0.0.1", "::1")
 
 
@@ -83,7 +84,13 @@ def fetch():
         raise FetchError("HERMES_URL must be an https URL (http only for loopback)")
     url = base.rstrip("/") + PATH
     req = urllib.request.Request(
-        url, headers={"Authorization": "Bearer " + token, "Accept": "application/json"}
+        url,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Accept": "application/json",
+            # Cloudflare's bot check refuses urllib's default User-Agent (error 1010, HTTP 403).
+            "User-Agent": USER_AGENT,
+        },
     )
     opener = urllib.request.build_opener(_NoRedirect)
     try:

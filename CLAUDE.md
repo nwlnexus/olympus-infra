@@ -1,28 +1,23 @@
 # Claude Code Instructions — olympus-infra
 
-> Full context in `AGENTS.md`. This file covers Claude Code-specific operations.
+> Part of **olympus-suite**. Suite-wide rules and the repo map come from the `olympus-suite` plugin (olympus-private marketplace); this file holds only this repo's own rules.
 
-> Push playbooks and inventories live in `../olympus-sdk/infra/`. Load secrets with `direnv allow`
-> in that repo before running push commands.
+> Full context in `AGENTS.md`. This file covers Claude Code-specific operations.
 
 ## Running Playbooks
 
-Push playbooks (from olympus-sdk):
+Atlas converge manages hosts day to day. Ansible here is run by hand: CI only validates (lint and the offline
+render tests), it never applies. The roles that still matter are the Cloudflare Access role and the push
+playbooks in `playbooks/push/`, run from this repo with `-i inventory/olympus.yml`, `--check --diff` first.
+There is no ansible-pull path any more (olympus-sdk#344).
 
 ```bash
-# From olympus-sdk directory
-ansible-playbook -i infra/inventories/management-hub.yml \
-  -e @infra/group_vars/all.yml \
-  infra/push-playbooks/management-bootstrap.yml \
-  --cfg infra/management-hub-push.cfg
-
-# Dry-run first
-ansible-playbook ... --check --diff
+ansible-playbook -i inventory/olympus.yml playbooks/push/<playbook>.yml --check --diff
 ```
 
-Hosts are managed by atlas converge plus the push playbooks in `playbooks/push/` (run
-from this repo with `-i inventory/olympus.yml`, `--check --diff` first). There is no
-ansible-pull path any more (olympus-sdk#344).
+Playbooks that need secrets live in the private olympus-sdk sibling repo (`../olympus-sdk/infra/`); load
+secrets there with `direnv allow` and run them from that repo. For addresses, item locations and other
+internal detail, see the private suite reference in olympus-sdk (docs/reference/suite-private-reference.md).
 
 ## Key Locations
 
@@ -30,7 +25,7 @@ ansible-pull path any more (olympus-sdk#344).
 |---|---|
 | Roles | `roles/<name>/tasks/main.yml` |
 | Role defaults | `roles/<name>/defaults/main.yml` |
-| Group variables (push) | `../olympus-sdk/infra/inventories/group_vars/` |
+| Group variables (secret-bearing push, private) | olympus-sdk `infra/inventories/group_vars/` |
 | Inventory vars | `inventory/group_vars/`, `inventory/host_vars/` |
 | Push playbooks | `playbooks/push/` |
 
@@ -39,7 +34,7 @@ ansible-pull path any more (olympus-sdk#344).
 - Roles must be idempotent — running twice produces no changes on the second run
 - Use `<role>_state: present|absent` pattern for toggling roles on/off
 - Test with `--check --diff` before applying to production hosts
-- This repo is public — never commit secrets, tokens, or private IPs
+- This repo is public: no secrets or internal detail (see the suite rules)
 
 ## GitNexus
 

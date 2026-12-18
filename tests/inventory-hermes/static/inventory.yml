@@ -1,0 +1,16 @@
+---
+# Fake inventory for tests/inventory-hermes (documentation-range addresses only).
+all:
+  children:
+    pool:
+      hosts:
+        host-a:
+          ansible_host: 192.0.2.10
+        host-b:
+          ansible_host: 192.0.2.11
+    solo:
+      hosts:
+        host-c:
+          ansible_host: 192.0.2.12
+    unused:
+      hosts: {}

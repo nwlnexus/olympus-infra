@@ -64,7 +64,7 @@ jobs:
           # linted here.
           # Severity warning and above: info/style notes (SC2029, SC2001, SC2016, SC1091) are not blocking.
           shellcheck --version
-          shellcheck -x -S warning scripts/k3s-snapshot.sh roles/*/files/*.sh roles/baseline/files/olympus-cni-ipv6-drop
+          shellcheck -x -S warning scripts/k3s-snapshot.sh scripts/inventory-diff.sh roles/*/files/*.sh roles/baseline/files/olympus-cni-ipv6-drop
           # Exclusion: SC2154 is a false positive for scripts/k3s-health-gate.sh. Its kjson() helper assigns
           # the caller's variable through a bash nameref (`local -n`), which shellcheck cannot follow.
           shellcheck -x -S warning -e SC2154 scripts/k3s-health-gate.sh
@@ -134,3 +134,13 @@ jobs:
           ansible-playbook -i tests/cloudflare-access/inventory.yml tests/cloudflare-access/op-edit.yml
           # olympus-infra#178: the R2 token lookup reads every page of the account token list.
           python3 tests/cloudflare-r2/fake_api.py
+
+      - name: Offline tests (Hermes dynamic inventory, inventory diff)
+        run: |
+          set -euo pipefail
+          # olympus-sdk#1392: inventory-dynamic/hermes.py against a stub HTTP server (success, 401, timeout,
+          # cache fallback, no cache, --host, cache modes) and scripts/inventory-diff.sh on a fake inventory.
+          # Loopback only, fake hostnames and documentation-range addresses; needs jq (preinstalled) and
+          # ansible-inventory (installed above).
+          python3 tests/inventory-hermes/test_hermes.py
+          python3 tests/inventory-hermes/test_diff.py

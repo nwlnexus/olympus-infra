@@ -92,7 +92,7 @@ are removed; set `data_services_remove_redpanda_user: false` to keep the user).
 
 Operational constraints:
 
-- `data_services_tailscale_ip` is `100.95.232.41`; services bind to tailnet
+- `data_services_tailscale_ip` is the host's tailnet address (see the private suite reference in olympus-sdk (docs/reference/suite-private-reference.md)); services bind to tailnet
   addresses or allow the Tailscale CGNAT range instead of public interfaces.
 - Every data-hub LaunchDaemon that binds the tailnet IP (llama-server; formerly Postgres
   and LiteLLM) starts through a wrapper that waits for that address and has `KeepAlive`
@@ -138,9 +138,9 @@ stayed green. The owner chose a hard cutover with no soak (olympus-sdk#588, plan
 
   - Labels `com.olympus.llama-server.<name>`, wrappers `/usr/local/bin/llama-server-serve-<name>`,
     logs `/var/log/llama-server-<name>.{log,err}` (rotated by `/etc/newsyslog.d/llama-server.conf`).
-    Each binds `100.95.232.41` only, never `0.0.0.0`, and has no API key (tailnet only,
+    Each binds the tailnet address only, never `0.0.0.0`, and has no API key (tailnet only,
     parity with Ollama; the cluster LiteLLM is the client door). The wrapper waits for the
-    tailnet address, then `exec sudo -Hu nwilliams-lucas`.
+    tailnet address, then `exec sudo -Hu <service user>`.
   - Arguments are per-instance lists in group_vars (the 7B: `-np 1`, 32k context, `-fa on`,
     `--jinja`, `--metrics`, `--no-webui`, `--timeout 900`). A flag the installed
     `llama-server --help` does not know goes in `llama_server_drop_flags`.
@@ -173,7 +173,7 @@ stayed green. The owner chose a hard cutover with no soak (olympus-sdk#588, plan
   since the 27B it routed `memory-extract` and `coder-heavy` to is gone too.
 - **Ollama** is retired: `ollama_state: absent` with `ollama_remove_package: true` and
   `ollama_purge_models: true` boots out `homebrew.mxcl.ollama`, uninstalls the package and
-  deletes `~nwilliams-lucas/.ollama/models`. Rollback is a push with olympus-sdk's
+  deletes the service user's `.ollama/models`. Rollback is a push with olympus-sdk's
   `infra/rollback/data-hub-serving-ollama.yml` (`ollama_state: present`,
   `llama_server_state: absent`, `litellm_backend: ollama`, `litellm_extract_model:
   qwen2.5:7b-instruct`): it reinstalls the pinned Ollama and re-pulls `nomic-embed-text`
@@ -197,13 +197,11 @@ Residency budget (64 GiB unified memory; computed from the GGUF sizes):
 
 `roles/cloudflare-access`, run with `playbooks/push/cloudflare-access.yml` on `localhost` (API calls only;
 the header there has the commands). It owns, look-up-before-create: one service token per roaming host
-(`memory-<host>`, 1 year; client id/secret into 1Password `Dev/memory-access-tokens` as `<host>-id` /
-`<host>-secret`), the reusable policies `memory-allow-owner` (Allow) and `memory-service-auth` (Service
+(`memory-<host>`, 1 year; client id/secret into the owner's password manager as `<host>-id` / `<host>-secret`; item location: see the private suite reference in olympus-sdk (docs/reference/suite-private-reference.md)), the reusable policies `memory-allow-owner` (Allow) and `memory-service-auth` (Service
 Auth, exactly those tokens), the self-hosted application `memory` on the bare host with Managed OAuth
 (DCR, redirect `https://claude.ai/*`), the `memory.nwlnexus.io` rule on the remotely managed `compute-hub`
 tunnel (inserted first, every other rule and the catch-all kept) and its proxied CNAME. The owner e-mail is
-passed with `-e` and never committed. It uses its own API token (1Password `CI/cloudflare-account` field
-`access_api_token`; scopes in the role defaults), not the Tunnel + DNS token of `cloudflared-k8s`.
+passed with `-e` and never committed. It uses its own API token (item location: see the private suite reference in olympus-sdk (docs/reference/suite-private-reference.md); scopes in the role defaults), not the Tunnel + DNS token of `cloudflared-k8s`.
 `tests/cloudflare-access` plans everything offline from fake API responses (CI). Runbook: olympus-sdk
 `docs/runbooks/memory-access-service-tokens.md`.
 
@@ -322,7 +320,7 @@ ollama_models:
   - nomic-embed-text
   - qwen3.6:27b-mlx
   - qwen2.5:7b-instruct
-data_services_tailscale_ip: "100.95.232.41"
+data_services_tailscale_ip: "<tailnet address>"
 flux_version: "v2.3.0"
 cloudflared_state: present   # present | absent
 ```

@@ -42,6 +42,7 @@ olympus-infra/
     ├── group_vars/           # Variables per group (all.yml, data_hub.yml, etc.)
     ├── host_vars/            # Variables per host
     └── olympus.yml           # Unified push inventory: k3s, data tier, provisioning
+inventory-dynamic/hermes.py   # Hermes-served dynamic inventory (olympus-sdk#1392); replaces inventory/ after migration, see inventory/README.md
 ```
 
 ## Managed Hosts

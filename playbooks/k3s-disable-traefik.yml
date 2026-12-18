@@ -5,11 +5,11 @@
 # Run against one cluster at a time during the maintenance window:
 #
 #   # naraka-01 (single node, k3s_agents group):
-#   ansible-playbook -i inventory/olympus.yml playbooks/k3s-disable-traefik.yml --limit naraka-01
+#   ansible-playbook playbooks/k3s-disable-traefik.yml --limit naraka-01
 #
 #   # compute-hub (HA — run against primary first, then secondaries):
-#   ansible-playbook -i inventory/olympus.yml playbooks/k3s-disable-traefik.yml \
-#     --limit onode-030c31   # primary node hostname — check inventory/host_vars/
+#   ansible-playbook playbooks/k3s-disable-traefik.yml \
+#     --limit onode-030c31   # primary node hostname — check the inventory (k3s_primary)
 #
 # After running: verify with `kubectl get deploy -n kube-system traefik` returning NotFound,
 # then trigger Flux reconcile from olympus-gitops.

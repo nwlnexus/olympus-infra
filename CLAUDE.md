@@ -8,11 +8,12 @@
 
 Atlas converge manages hosts day to day. Ansible here is run by hand: CI only validates (lint and the offline
 render tests), it never applies. The roles that still matter are the Cloudflare Access role and the push
-playbooks in `playbooks/push/`, run from this repo with `-i inventory/olympus.yml`, `--check --diff` first.
+playbooks in `playbooks/push/`, run from this repo, `--check --diff` first. The inventory comes from Hermes
+through `inventory/hermes.py` (needs `HERMES_INVENTORY_TOKEN`, see `inventory/README.md`).
 There is no ansible-pull path any more (olympus-sdk#344).
 
 ```bash
-ansible-playbook -i inventory/olympus.yml playbooks/push/<playbook>.yml --check --diff
+ansible-playbook playbooks/push/<playbook>.yml --check --diff
 ```
 
 Playbooks that need secrets live in the private olympus-sdk sibling repo (`../olympus-sdk/infra/`); load
@@ -26,7 +27,7 @@ internal detail, see the private suite reference in olympus-sdk (docs/reference/
 | Roles | `roles/<name>/tasks/main.yml` |
 | Role defaults | `roles/<name>/defaults/main.yml` |
 | Group variables (secret-bearing push, private) | olympus-sdk `infra/inventories/group_vars/` |
-| Inventory vars | `inventory/group_vars/`, `inventory/host_vars/` |
+| Inventory (hosts, groups, vars) | Hermes, managed in IRIS (Groups, Variables); `inventory/hermes.py` reads it |
 | Push playbooks | `playbooks/push/` |
 
 ## Rules

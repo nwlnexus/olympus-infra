@@ -12,7 +12,7 @@ ARC runner scale set first) are scheduled there.
 ## Before the first run
 
 1. The VM is up (Tart, bridged NIC on the .253 network) with a DHCP reservation. Set
-   `k3s_node_ip` in `inventory/host_vars/<vm>.yml` and merge it. The play refuses to run
+   `k3s_node_ip` in the VM's host variables in Hermes (IRIS). The play refuses to run
    while it is empty or not an address of the VM.
 2. Bootstrap the VM once (ansible user, baseline with key-only ssh and the
    `olympus-cni-ipv6-drop` unit, tailscale, atlas). The VM never gets a 1Password token or the
@@ -21,7 +21,7 @@ ARC runner scale set first) are scheduled there.
    header of `playbooks/push/bootstrap-host.yml`:
 
    ```sh
-   env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook -i inventory/olympus.yml playbooks/push/bootstrap-host.yml --limit mmini-01-vm --tags baseline,tailscale,atlas --check --diff
+   env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook playbooks/push/bootstrap-host.yml --limit mmini-01-vm --tags baseline,tailscale,atlas --check --diff
    ```
 
 3. atlas enrols with the shared bootstrap key (`atlas_op_bootstrap_key_ref`, read on the
@@ -39,13 +39,13 @@ scripts/k3s-health-gate.sh
 Dry run (pre-checks only, renders the role, installs nothing):
 
 ```sh
-uv tool run --from ansible-core ansible-playbook -i inventory/olympus.yml playbooks/push/join-k3s-agent.yml --limit mmini-01-vm --check --diff
+uv tool run --from ansible-core ansible-playbook playbooks/push/join-k3s-agent.yml --limit mmini-01-vm --check --diff
 ```
 
 Join (takes an etcd snapshot on the reference server, asks for a `yes`):
 
 ```sh
-uv tool run --from ansible-core ansible-playbook -i inventory/olympus.yml playbooks/push/join-k3s-agent.yml --limit mmini-01-vm
+uv tool run --from ansible-core ansible-playbook playbooks/push/join-k3s-agent.yml --limit mmini-01-vm
 ```
 
 Health gate after, with the node count raised by one in a copy of the config:
@@ -69,7 +69,7 @@ Then run `/usr/local/bin/k3s-agent-uninstall.sh` on the VM.
 
 ## Notes
 
-- k3s is pinned in `inventory/group_vars/all.yml` (`k3s_version`); the installer picks the
+- k3s is pinned in the global inventory variables (`k3s_version`, Hermes); the installer picks the
   arm64 binary. Upgrades go through the system-upgrade-controller Plans in olympus-gitops, and
   those Plans need to tolerate the arm64 taint before they can upgrade these nodes.
 - Labels, the taint and the kubelet reservations (`system-reserved cpu=1,memory=2Gi`,

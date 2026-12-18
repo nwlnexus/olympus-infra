@@ -79,6 +79,13 @@
 # The bootstrap key is fleet-wide: read it once, on the controller, with the owner's own `op`
 # sign-in, and only when some host in the play still needs it. PATH is the controller's own (a
 # play-level PATH for the target must not hide the controller's `op`).
+- name: The bootstrap key reference is set (inventory)
+  ansible.builtin.assert:
+    that: atlas_op_bootstrap_key_ref | default('') | length > 0
+    fail_msg: atlas_op_bootstrap_key_ref is empty; it comes from the inventory (olympus-sdk#1392).
+    quiet: true
+  when: _atlas_needs_enrolment | bool
+
 - name: Read the Hermes bootstrap key from 1Password (controller, once)
   ansible.builtin.command:
     argv: [op, read, "{{ atlas_op_bootstrap_key_ref }}"]

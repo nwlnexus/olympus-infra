@@ -10,7 +10,7 @@
 # check_mode: false so --check sees it; never logged. PATH is the controller's own.
 - name: Fetch 1Password Connect token from 1Password (controller)
   ansible.builtin.command:
-    argv: [op, read, "{{ eso_op_connect_token_ref }}"]
+    argv: [op, read, "{{ eso_connect_op_item }}"]
   environment:
     PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _eso_connect_token_result

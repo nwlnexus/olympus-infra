@@ -1,7 +1,7 @@
 ---
 # Renders the data-hub serving-profile templates (llama-server wrappers/plists/watchdog and
 # the retired Ollama wrapper/plist that a rollback still uses) with the real
-# inventory/group_vars/data_hub.yml and asserts the properties the profile depends on.
+# tests/fixtures/inventory/group_vars/data_hub.yml (the live inventory is in Hermes) and asserts the properties the profile depends on.
 # data-hub's own LiteLLM is retired (the cluster LiteLLM replaced it) and is not rendered;
 # only its `absent` state is checked. Runs on the controller; no host needed. When
 # shellcheck is on PATH (it is on GitHub-hosted runners) the rendered shell scripts are
@@ -16,7 +16,7 @@
   vars_files:
     - ../../roles/ollama/defaults/main.yml
     - ../../roles/llama-server/defaults/main.yml
-    - ../../inventory/group_vars/data_hub.yml
+    - ../fixtures/inventory/group_vars/data_hub.yml
   vars:
     _out: "{{ lookup('ansible.builtin.env', 'TMPDIR', default='/tmp') }}/serving-profile-render"
     _names: "{{ llama_server_instances | map(attribute='name') | list }}"
@@ -59,7 +59,7 @@
           - _by_name['nomic-embed'].port == 8083
           - _by_name['nomic-embed'].kind == 'embed'
           - _by_name['nomic-embed'].embed_dim == 768
-          - llama_server_bind_host == '100.95.232.41'
+          - llama_server_bind_host == '100.64.0.41'
 
     # ── Render ─────────────────────────────────────────────────────────────────
     - name: Render llama-server wrappers
@@ -121,7 +121,7 @@
         that:
           - "'ifconfig' in _w"
           - "'exec sudo -Hu nwilliams-lucas /opt/homebrew/bin/llama-server' in _w"
-          - "'--host 100.95.232.41' in _w"
+          - "'--host 100.64.0.41' in _w"
           - "'0.0.0.0' not in _w.split('exec sudo')[1]"
           - "('--port ' ~ item.port) in _w"
           - "('-m /opt/olympus/models/gguf/' ~ item.model) in _w"
@@ -190,7 +190,7 @@
         that:
           - "\"METRIC_PROCESSING='llamacpp:requests_processing'\" in _s"
           - "\"METRIC_DECODE_TOTAL='llamacpp:n_decode_total'\" in _s"
-          - "\"HOST='100.95.232.41'\" in _s"
+          - "\"HOST='100.64.0.41'\" in _s"
           - "'qwen36-27b' not in _s"
           - "\"'qwen25-7b|8082|chat|qwen2.5-7b-instruct|0'\" in _s"
           - "\"'nomic-embed|8083|embed|nomic-embed-text|768'\" in _s"
@@ -219,7 +219,7 @@
     - name: Ollama binds the tailnet IP only, with the serving-profile env (rollback)
       ansible.builtin.assert:
         that:
-          - "'OLLAMA_HOST=100.95.232.41:11434' in _txt['ollama-serve']"
+          - "'OLLAMA_HOST=100.64.0.41:11434' in _txt['ollama-serve']"
           - "'0.0.0.0' not in _txt['ollama-serve'].split('exec sudo')[1]"
           - "'OLLAMA_KEEP_ALIVE=24h' in _txt['ollama-serve']"
           - "'OLLAMA_NUM_PARALLEL=1' in _txt['ollama-serve']"

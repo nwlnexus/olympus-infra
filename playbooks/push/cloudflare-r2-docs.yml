@@ -26,7 +26,7 @@
   connection: local
   gather_facts: false
   vars:
-    # Same account as cloudflared_account_id in inventory/group_vars/compute_hub.yml.
+    # Same account as cloudflared_account_id in the compute_hub group variables (Hermes).
     cloudflare_r2_account_id: "1b15dcdab99d4e8d5babb3dc6b1adaec"
     cloudflare_r2_bucket: "olympus-docs"
   roles:

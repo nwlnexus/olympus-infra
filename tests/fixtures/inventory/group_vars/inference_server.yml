@@ -1,3 +1,5 @@
+# Test fixture, not the live inventory (olympus-sdk#1392): Hermes serves that. Addresses, 1Password
+# references and IDs here are placeholders; the shape follows the variables Hermes holds.
 ---
 # GEEKOM A9 Mega (Ryzen AI Max+ 395, 128 GB unified memory) - the fleet's inference host.
 # Ubuntu 26.04, tailnet host managed by olympus-infra, NOT a k3s node (olympus-sdk#568, H8).
@@ -11,7 +13,7 @@
 # roles/inference-server/README.md.
 
 # The A9's tailnet address (tag:inference, joined 2026-10-27 by bootstrap-host.yml). llama-server binds here only.
-inference_server_tailscale_ip: "100.89.177.55"
+inference_server_tailscale_ip: "100.64.0.55"
 
 # present since 2026-10-28 (HW10 phase E, olympus-sdk#568).
 inference_server_state: present
@@ -24,8 +26,9 @@ tailscale_tags: ["tag:inference"]
 tailscale_accept_dns: false
 tailscale_accept_routes: false
 tailscale_services: [ssh]
-tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-id', vault='Dev') }}"
-tailscale_oauth_client_secret: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-secret', vault='Dev') }}"
+tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'test-tailscale-oauth', field='client-id', vault='test-vault') }}"
+tailscale_oauth_op_item: "test-tailscale-oauth"
+tailscale_oauth_op_vault: "test-vault"
 
 # Not a k3s node: keeps eso-bootstrap off it.
 k3s_primary: false

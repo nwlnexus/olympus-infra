@@ -1,4 +1,11 @@
 ---
+- name: The tailnet address is set (inventory)
+  ansible.builtin.assert:
+    that: data_services_tailscale_ip | length > 0
+    fail_msg: data_services_tailscale_ip is empty; it comes from the inventory (olympus-sdk#1392).
+    quiet: true
+  when: data_services_state | default('present') == 'present'
+
 - name: Apply macOS data services
   ansible.builtin.include_tasks: macos.yml
   when: ansible_facts['os_family'] == "Darwin"

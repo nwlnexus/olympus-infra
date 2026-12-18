@@ -8,8 +8,8 @@
 # Per node, canary first and the cluster-init node last, from olympus-infra:
 #   1. scripts/k3s-health-gate.sh passes; no package run is active on the node;
 #   2. --check --diff, then for real:
-#        ansible-playbook -i inventory/olympus.yml playbooks/push/k3s-netplan-pin.yml --limit <node> --check --diff
-#        ansible-playbook -i inventory/olympus.yml playbooks/push/k3s-netplan-pin.yml --limit <node>
+#        ansible-playbook playbooks/push/k3s-netplan-pin.yml --limit <node> --check --diff
+#        ansible-playbook playbooks/push/k3s-netplan-pin.yml --limit <node>
 #   3. reboot it straight away through the cluster-aware saga (`atlas fleet reboot <node> --wait`);
 #      do not leave a written pin waiting: a networkd restart would apply it live;
 #   4. the guard disarms itself when the node address is back, or removes the pin and

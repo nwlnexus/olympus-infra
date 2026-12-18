@@ -11,6 +11,8 @@
   gather_facts: false
   vars_files:
     - ../../roles/data-services/defaults/main.yml
+    # the tailnet address comes from the inventory, not a role default (olympus-sdk#1392)
+    - host_vars/fake-macos.yml
   vars:
     _out: "{{ lookup('ansible.builtin.env', 'TMPDIR', default='/tmp') }}/data-services-render"
   tasks:
@@ -69,7 +71,7 @@
 
     - name: Postgres defaults to present and data-hub retires it
       vars:
-        _dh: "{{ lookup('ansible.builtin.file', '../../inventory/group_vars/data_hub.yml') | from_yaml }}"
+        _dh: "{{ lookup('ansible.builtin.file', '../fixtures/inventory/group_vars/data_hub.yml') | from_yaml }}"
       ansible.builtin.assert:
         that:
           - data_services_postgres_state == 'present'

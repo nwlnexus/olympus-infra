@@ -9,8 +9,8 @@ ddclient_daemon_interval: 300       # Linux only; macOS runs one-shot under laun
 ddclient_brew_prefix: /opt/homebrew
 # 1Password reference for the Cloudflare DNS-only API token, read on the controller with the
 # owner's own `op` sign-in (tasks/token.yml); hosts hold no 1Password token.
-ddclient_cf_token_op_ref: "op://Dev/dns-only-cf-token/credential"
-# Cloudflare API token override (takes precedence over ddclient_cf_token_op_ref)
+ddclient_cf_op_item: ""   # from the inventory (olympus-sdk#1392)
+# Cloudflare API token override (takes precedence over ddclient_cf_op_item)
 ddclient_cf_api_token: ""
 # Optional extra FQDNs that also point to this host's internal IP.
 # e.g. role-based names like management-hub.nwlnexus.net alongside naraka-01.nwlnexus.net

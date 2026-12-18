@@ -138,7 +138,7 @@ jobs:
       - name: Offline tests (Hermes dynamic inventory, inventory diff)
         run: |
           set -euo pipefail
-          # olympus-sdk#1392: inventory-dynamic/hermes.py against a stub HTTP server (success, 401, timeout,
+          # olympus-sdk#1392: inventory/hermes.py against a stub HTTP server (success, 401, timeout,
           # cache fallback, no cache, --host, cache modes) and scripts/inventory-diff.sh on a fake inventory.
           # Loopback only, fake hostnames and documentation-range addresses; needs jq (preinstalled) and
           # ansible-inventory (installed above).

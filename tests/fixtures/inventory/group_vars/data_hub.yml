@@ -1,3 +1,5 @@
+# Test fixture, not the live inventory (olympus-sdk#1392): Hermes serves that. Addresses, 1Password
+# references and IDs here are placeholders; the shape follows the variables Hermes holds.
 ---
 # data-hub — Mac Studio M1 Max (64 GB, 10-core, 927 GB NVMe)
 # Role: compute (olympus-sdk#701): the macOS CI runner and an arm64 k3s agent VM (data-hub-vm; the runner
@@ -12,7 +14,7 @@
 # inventory, so it applied to nothing (the host ran on role defaults).
 
 # ── Tailnet ───────────────────────────────────────────────────────────────────
-data_hub_tailscale_ip: "100.95.232.41"
+data_hub_tailscale_ip: "100.64.0.41"
 
 # ── Ollama (retired 2026-10-27, nwlnexus/olympus-sdk#588) ─────────────────────
 # Ollama 0.30.11's MLX engine stopped completing generations for qwen3.6:27b-mlx

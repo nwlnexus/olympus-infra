@@ -7,4 +7,4 @@ eso_kubeconfig_path: "{{ ansible_facts['env']['HOME'] }}/.kube/config"
 eso_kubectl_context: ""
 eso_kubectl_become: "{{ ansible_facts['system'] != 'Darwin' }}"
 # Read on the controller from 1Password when eso_connect_token is empty
-eso_op_connect_token_ref: "op://Dev/nnb6nddmmfsuvn55ck6bwkx73q/credential"
+eso_connect_op_item: ""   # 1Password reference; from the inventory (olympus-sdk#1392)

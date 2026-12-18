@@ -22,9 +22,9 @@
 #
 # Run from olympus-infra:
 #
-#   ansible-playbook -i inventory/olympus.yml playbooks/push/k3s-node-network.yml \
+#   ansible-playbook playbooks/push/k3s-node-network.yml \
 #     --limit onode-0312ce --tags k8s-network,cni-fixer --check --diff
-#   ansible-playbook -i inventory/olympus.yml playbooks/push/k3s-node-network.yml \
+#   ansible-playbook playbooks/push/k3s-node-network.yml \
 #     --limit onode-0312ce --tags node-ip
 #
 # The node-ip task hides its diff (it would print the cluster token).

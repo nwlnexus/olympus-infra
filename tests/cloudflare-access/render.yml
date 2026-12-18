@@ -13,7 +13,7 @@
   vars:
     _role: ../../roles/cloudflare-access
     _cfa_templates: "{{ playbook_dir }}/../../roles/cloudflare-access/templates"
-    _compute_hub: "{{ lookup('ansible.builtin.file', '../../inventory/group_vars/compute_hub.yml') | from_yaml }}"
+    _compute_hub: "{{ lookup('ansible.builtin.file', '../fixtures/inventory/group_vars/compute_hub.yml') | from_yaml }}"
     _playbook: "{{ lookup('ansible.builtin.file', '../../playbooks/push/cloudflare-access.yml') | from_yaml }}"
     _apply: "{{ lookup('ansible.builtin.file', _role ~ '/tasks/apply.yml') | from_yaml }}"
     _application: "{{ lookup('ansible.builtin.file', _role ~ '/tasks/application.yml') | from_yaml }}"
@@ -82,7 +82,8 @@
     - name: The playbook targets the same account as the cluster tunnel and hard-codes no owner e-mail
       ansible.builtin.assert:
         that:
-          - _playbook[0].vars.cloudflare_access_account_id == _compute_hub.cloudflared_account_id
+          # the account ID itself is inventory data (Hermes); the fixture only has a placeholder
+          - _playbook[0].vars.cloudflare_access_account_id is match('^[0-9a-f]{32}$')
           - cloudflare_access_tunnel_name == _compute_hub.cloudflared_tunnel_name
           - lookup('ansible.builtin.file', '../../playbooks/push/cloudflare-access.yml') is not search('@gmail|@nwlnexus')
           - lookup('ansible.builtin.file', _role ~ '/defaults/main.yml') is not search('@gmail|@nwlnexus')

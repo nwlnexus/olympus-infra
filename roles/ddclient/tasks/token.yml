@@ -14,7 +14,7 @@
 
 - name: Read the Cloudflare token from 1Password (controller, once)
   ansible.builtin.command:
-    argv: [op, read, "{{ ddclient_cf_token_op_ref }}"]
+    argv: [op, read, "{{ ddclient_cf_op_item }}"]
   environment:
     PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _ddclient_cf_token_read
@@ -39,6 +39,6 @@
 - name: The Cloudflare token is not empty
   ansible.builtin.assert:
     that: _ddclient_cf_token | length > 0
-    fail_msg: "{{ ddclient_cf_token_op_ref }} read empty on the controller; ddclient is left as it is."
+    fail_msg: "{{ ddclient_cf_op_item }} read empty on the controller; ddclient is left as it is."
     quiet: true
   when: _ddclient_state == 'present'

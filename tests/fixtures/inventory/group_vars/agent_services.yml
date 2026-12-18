@@ -1,3 +1,5 @@
+# Test fixture, not the live inventory (olympus-sdk#1392): Hermes serves that. Addresses, 1Password
+# references and IDs here are placeholders; the shape follows the variables Hermes holds.
 ---
 # agent_services — the two HW9 onodes (onode-0636e4, onode-062caa; olympus-sdk#567).
 #
@@ -21,7 +23,7 @@
 #     (compute_hub + agent_services; playbooks/push/kube-vip.yml).
 #
 # The k3s server vars below MUST match compute_hub's where they are cluster-wide
-# (k3s_vip, k3s_token_op_ref, k3s_disable, k3s_tls_san, k3s_kubelet_args): a server
+# (k3s_vip, k3s_join_op_item, k3s_disable, k3s_tls_san, k3s_kubelet_args): a server
 # that joins without `disable: [traefik]` would deploy k3s's bundled Traefik next to
 # the Flux-managed one. playbooks/push/join-k3s-server.yml compares the existing
 # servers' config.yaml keys with these before it joins.
@@ -38,10 +40,10 @@ k3s_primary: false   # also gates every cluster-scoped role
 k3s_init: false
 k3s_agent: false
 k3s_disable: [traefik]
-k3s_vip: "192.168.253.2"
-k3s_token_op_ref: "op://Dev/compute-hub-k3s-token/password"
+k3s_vip: "192.0.2.2"
+k3s_join_op_item: "op://test-vault/test-k3s/password"
 k3s_tls_san:
-  - "192.168.253.2"
+  - "192.0.2.2"
   - "compute-hub.nwlnexus.net"
 k3s_kubeconfig_users:
   - ansible
@@ -100,8 +102,9 @@ tailscale_tags:
   - "tag:k8s"
 tailscale_services:
   - ssh
-tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-id', vault='Dev') }}"
-tailscale_oauth_client_secret: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-secret', vault='Dev') }}"
+tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'test-tailscale-oauth', field='client-id', vault='test-vault') }}"
+tailscale_oauth_op_item: "test-tailscale-oauth"
+tailscale_oauth_op_vault: "test-vault"
 
 # --- Not on these nodes ---
 # No public per-node DNS record (compute_hub's ddclient). Opt in per host if wanted.

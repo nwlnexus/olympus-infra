@@ -13,9 +13,9 @@
 # 5. Prints the styx path.
 #
 # Overridable through the environment:
-#   K3S_SNAPSHOT_HOST  default ansible@100.97.218.87   (onode-030c31)
+#   K3S_SNAPSHOT_HOST  default ansible@onode-030c31   (MagicDNS name, Tailscale SSH)
 #   K3S_SNAPSHOT_DIR   default /var/lib/rancher/k3s/server/db/snapshots
-#   STYX_HOST          default ansible@100.72.84.56    (styx)
+#   STYX_HOST          default ansible@styx           (MagicDNS name, Tailscale SSH)
 #   STYX_DIR           default /mnt/styx-data/k3s-snapshots
 #
 # Exit status: 0 copied and verified, 1 failure, 2 usage error.
@@ -29,9 +29,9 @@ usage() { sed -n '2,/^$/{s/^# \{0,1\}//;p}' "$0"; }
 name=$1
 [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "invalid snapshot name: $name" >&2; exit 2; }
 
-snap_host=${K3S_SNAPSHOT_HOST:-ansible@100.97.218.87}
+snap_host=${K3S_SNAPSHOT_HOST:-ansible@onode-030c31}
 snap_dir=${K3S_SNAPSHOT_DIR:-/var/lib/rancher/k3s/server/db/snapshots}
-styx_host=${STYX_HOST:-ansible@100.72.84.56}
+styx_host=${STYX_HOST:-ansible@styx}
 styx_dir=${STYX_DIR:-/mnt/styx-data/k3s-snapshots}
 
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o LogLevel=ERROR)

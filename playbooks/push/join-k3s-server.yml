@@ -15,9 +15,9 @@
 # Run from olympus-infra on ai-agent-host (AP="env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN
 # -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook"):
 #
-#   $AP -i inventory/olympus.yml playbooks/push/join-k3s-server.yml --limit onode-0636e4 \
+#   $AP playbooks/push/join-k3s-server.yml --limit onode-0636e4 \
 #     -e k3s_join_expected_members=3 --check --diff
-#   $AP -i inventory/olympus.yml playbooks/push/join-k3s-server.yml --limit onode-0636e4 \
+#   $AP playbooks/push/join-k3s-server.yml --limit onode-0636e4 \
 #     -e k3s_join_expected_members=3
 #   ... then the same for onode-062caa with -e k3s_join_expected_members=4.
 # Order is fixed: onode-0636e4 first, then onode-062caa (asserted; the health-gate
@@ -89,8 +89,9 @@
           - not (k3s_init | default(false) | bool)
           - not (k3s_agent | default(false) | bool)
           - not (k3s_cleanup_orphan_traefik_crds | default(false) | bool)
-          - k3s_vip == '192.168.253.2'
-          - k3s_token_op_ref | default('') != ''
+          - k3s_vip | default('') != ''
+          - k3s_vip == hostvars[_ref]['k3s_vip']
+          - k3s_join_op_item | default('') != ''
           - k3s_node_ip | default('') != ''
           - k3s_node_ip in ansible_facts['all_ipv4_addresses']
           - k3s_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+$')

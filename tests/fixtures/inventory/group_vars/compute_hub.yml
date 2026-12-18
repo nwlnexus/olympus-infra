@@ -1,3 +1,5 @@
+# Test fixture, not the live inventory (olympus-sdk#1392): Hermes serves that. Addresses, 1Password
+# references and IDs here are placeholders; the shape follows the variables Hermes holds.
 ---
 # Shared vars for all compute-hub nodes (applied to group: compute_hub)
 # Secrets are read at run time from 1Password on the controller, with the owner's own
@@ -27,16 +29,16 @@ qnap_csi_kubeconfig: /etc/rancher/k3s/k3s.yaml
 k3s_node_labels: []
 k3s_node_taints: []
 # Virtual IP for kube-vip ARP leader election (within mgmt-hub advertised subnet)
-k3s_vip: "192.168.253.2"
+k3s_vip: "192.0.2.2"
 # kube-vip (a DaemonSet on the servers) binds to each node's default-route
 # interface, so its manifest is identical on every server. Change it on all
 # servers at once: playbooks/push/kube-vip.yml.
 # 1Password reference for the shared cluster token (create with: openssl rand -hex 32)
-k3s_token_op_ref: "op://Dev/compute-hub-k3s-token/password"
+k3s_join_op_item: "op://test-vault/test-k3s/password"
 # TLS SANs added to k3s API server cert — applied on primary at cluster-init.
 # Tailscale IPs/FQDNs are appended dynamically by the k3s role at run time.
 k3s_tls_san:
-  - "192.168.253.2"
+  - "192.0.2.2"
   - "compute-hub.nwlnexus.net"
 k3s_kubeconfig_users:
   - ansible
@@ -44,8 +46,8 @@ k3s_kubeconfig_users:
 # cluster access (agent hosts have no cluster admin since olympus-sdk#935; the kubeconfig-merger and the
 # management-hub Headlamp that used to import it are gone). Kept by decision, olympus-sdk#413.
 # Owner-run from a workstation (the controller writes, never the host): playbooks/push/export-kubeconfig.yml.
-k3s_kubeconfig_op_item: "compute-hub-kubeconfig"
-k3s_kubeconfig_op_vault: "Dev"
+k3s_kubeconfig_op_item: "test-kubeconfig"
+k3s_kubeconfig_op_vault: "test-vault"
 # Context/cluster/user names in the exported kubeconfig
 k3s_context_name: "compute-hub"
 # Patch kubeconfig server URL to VIP for remote kubectl access
@@ -66,8 +68,9 @@ tailscale_tags:
 tailscale_services:
   - ssh
 # OAuth credentials fetched from 1Password at runtime (see playbook pre_tasks)
-tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-id', vault='Dev') }}"
-tailscale_oauth_client_secret: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-secret', vault='Dev') }}"
+tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'test-tailscale-oauth', field='client-id', vault='test-vault') }}"
+tailscale_oauth_op_item: "test-tailscale-oauth"
+tailscale_oauth_op_vault: "test-vault"
 
 # --- ddclient (per-node DNS: onode-XXXXXX.nwlnexus.net) ---
 ddclient_state: present
@@ -81,7 +84,7 @@ eso_kubeconfig_path: "{{ k3s_kubeconfig_path }}"
 # --- cloudflared-k8s (primary node only) ---
 cloudflared_k8s_state: present
 cloudflared_tunnel_name: compute-hub
-cloudflared_account_id: "1b15dcdab99d4e8d5babb3dc6b1adaec"
+cloudflared_account_id: "0000000000000000000000000000000b"
 cloudflared_domain: "nwlnexus.net"
 cloudflared_bootstrap_only: true
 cloudflared_ingress_hostname: "ing.compute.nwlnexus.net"
@@ -91,8 +94,8 @@ cloudflared_catch_all_service: "https://traefik.kube-system:443"
 # reads it and warns on drift; the owner writes it from the controller with
 # playbooks/push/cloudflared-op-sync.yml (olympus-sdk#1000).
 cloudflared_op_enabled: true
-cloudflared_op_vault: "Dev"
-cloudflared_op_item_title: "compute-hub-cloudflared"
+cloudflared_op_vault: "test-vault"
+cloudflared_op_item_title: "test-cloudflared"
 
 # Etcd control plane: never let unattended-upgrades reboot nodes on its own.
 # Pending reboots (/var/run/reboot-required) on several onodes at once would

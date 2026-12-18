@@ -34,9 +34,11 @@ DOC = {
 class Stub(BaseHTTPRequestHandler):
     mode = "ok"  # ok | 401 | 500 | badjson | shape | slow | redirect
     seen = []
+    agents = []
 
     def do_GET(self):
         Stub.seen.append((self.path, self.headers.get("Authorization")))
+        Stub.agents.append(self.headers.get("User-Agent"))
         mode = Stub.mode
         if mode == "slow":
             time.sleep(3)
@@ -113,6 +115,8 @@ class HermesInventoryTest(unittest.TestCase):
         self.assertEqual(json.loads(out.stdout), DOC)
         self.assertEqual(out.stderr, "")
         self.assertEqual(Stub.seen, [("/v1/inventory/ansible", "Bearer " + TOKEN)])
+        # Cloudflare refuses urllib's default User-Agent (error 1010); the script must send its own.
+        self.assertEqual(Stub.agents[-1], "olympus-infra-inventory/1")
         with open(self.cache) as handle:
             self.assertEqual(json.load(handle), DOC)
 

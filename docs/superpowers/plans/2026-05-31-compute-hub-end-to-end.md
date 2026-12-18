@@ -11,9 +11,9 @@
 **Env prerequisite:** `source ~/projects/personal/.env` before any push/ad-hoc run from olympus-sdk.
 
 **Node IPs for ad-hoc testing:**
-- onode-030c31: LAN `192.168.253.7`
-- onode-0312ce: LAN `192.168.253.8`
-- onode-0314ac: Tailscale only `100.81.35.111` (LAN .9 not routable from laptop)
+- onode-030c31: LAN `<LAN IP>`
+- onode-0312ce: LAN `<LAN IP>`
+- onode-0314ac: Tailscale only `<tailnet IP>` (LAN .9 not routable from laptop)
 
 **Baseline SHA:** `5a176e3b09384a8597151f7eae75ca465c98fc1f`
 
@@ -298,14 +298,14 @@ git commit -m "feat(compute-hub): add iSCSI csi_node prereqs and atlas to group 
 
 In `inventory/host_vars/onode-0314ac.yml`, change line 3 from:
 ```yaml
-# LAN IP: 192.168.253.20
+# LAN IP: <LAN IP>
 ```
 to:
 ```yaml
-# LAN IP: 192.168.253.9
+# LAN IP: <LAN IP>
 ```
 
-(Confirmed via Tailscale SSH: `ip -4 addr show enp2s0` returned `192.168.253.9/27`)
+(Confirmed via Tailscale SSH: `ip -4 addr show enp2s0` returned `<LAN IP>/27`)
 
 - [ ] **Step 2: Commit and push**
 
@@ -327,27 +327,27 @@ No `compute-hub-push.cfg` exists — use `management-hub-push.cfg` (same `roles_
 
 ```bash
 ANSIBLE_CONFIG=infra/management-hub-push.cfg ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/compute-hub.yml \
+  -i ~/projects/personal/olympus-infra/inventory/compute-hub.yml \
   -e "ansible_host=<IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit <node_name>
 ```
 
 ### Per-node steps
 
-#### onode-030c31 (192.168.253.7)
+#### onode-030c31 (<LAN IP>)
 
 - [ ] **Step 1: Create hermes-disabled flag**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@192.168.253.7 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<LAN IP> \
   'sudo touch /etc/olympus/hermes-disabled && echo done'
 ```
 
 - [ ] **Step 2: Verify pre-run state**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@192.168.253.7 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<LAN IP> \
   'sudo cat /etc/iscsi/initiatorname.iscsi; which atlas 2>/dev/null || echo "atlas: not found"'
 ```
 
@@ -356,11 +356,11 @@ Expected: Ubuntu default IQN, atlas not found.
 - [ ] **Step 3: Run playbook against onode-030c31**
 
 ```bash
-cd /Users/nwilliams-lucas/projects/personal/olympus-sdk && source ~/projects/personal/.env
+cd ~/projects/personal/olympus-sdk && source ~/projects/personal/.env
 ANSIBLE_CONFIG=infra/management-hub-push.cfg ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/compute-hub.yml \
-  -e "ansible_host=192.168.253.7 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  -i ~/projects/personal/olympus-infra/inventory/compute-hub.yml \
+  -e "ansible_host=<LAN IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit onode-030c31
 ```
 
@@ -369,7 +369,7 @@ Watch for: `iscsi : Set deterministic iSCSI initiator name` → changed, `atlas 
 - [ ] **Step 4: Verify onode-030c31**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@192.168.253.7 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<LAN IP> \
   'sudo cat /etc/iscsi/initiatorname.iscsi && \
    sudo -u atlas HOME=/var/lib/atlas atlas status && \
    systemctl is-active atlas && \
@@ -386,25 +386,25 @@ active
 ProtectHome=false
 ```
 
-#### onode-0312ce (192.168.253.8)
+#### onode-0312ce (<LAN IP>)
 
 - [ ] **Step 5: Create hermes-disabled flag and run**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@192.168.253.8 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<LAN IP> \
   'sudo touch /etc/olympus/hermes-disabled'
 
 ANSIBLE_CONFIG=infra/management-hub-push.cfg ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/compute-hub.yml \
-  -e "ansible_host=192.168.253.8 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  -i ~/projects/personal/olympus-infra/inventory/compute-hub.yml \
+  -e "ansible_host=<LAN IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit onode-0312ce
 ```
 
 - [ ] **Step 6: Verify onode-0312ce**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@192.168.253.8 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<LAN IP> \
   'sudo cat /etc/iscsi/initiatorname.iscsi && \
    sudo -u atlas HOME=/var/lib/atlas atlas status && \
    systemctl is-active atlas'
@@ -412,25 +412,25 @@ ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@192.168.253.8 \
 
 Expected: `iqn.2004-04.net.olympus:onode-0312ce`, registered, active.
 
-#### onode-0314ac (Tailscale: 100.81.35.111)
+#### onode-0314ac (Tailscale: <tailnet IP>)
 
 - [ ] **Step 7: Create hermes-disabled flag and run**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@100.81.35.111 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<tailnet IP> \
   'sudo touch /etc/olympus/hermes-disabled'
 
 ANSIBLE_CONFIG=infra/management-hub-push.cfg ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/compute-hub.yml \
-  -e "ansible_host=100.81.35.111 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  -i ~/projects/personal/olympus-infra/inventory/compute-hub.yml \
+  -e "ansible_host=<tailnet IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit onode-0314ac
 ```
 
 - [ ] **Step 8: Verify onode-0314ac**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@100.81.35.111 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<tailnet IP> \
   'sudo cat /etc/iscsi/initiatorname.iscsi && \
    sudo -u atlas HOME=/var/lib/atlas atlas status && \
    systemctl is-active atlas'
@@ -445,7 +445,7 @@ Expected: `iqn.2004-04.net.olympus:onode-0314ac`, registered, active.
 Each node's systemd timer now runs the corrected service (ProtectHome=false, HOME set). Trigger manually to confirm end-to-end:
 
 ```bash
-for ip in 192.168.253.7 192.168.253.8 100.81.35.111; do
+for ip in <LAN IP> <LAN IP> <tailnet IP>; do
   echo "=== Triggering $ip ==="
   ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@$ip \
     'sudo systemctl start ansible-pull.service && \
@@ -462,9 +462,9 @@ Re-run against onode-030c31 with `--check`:
 
 ```bash
 ANSIBLE_CONFIG=infra/management-hub-push.cfg ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/compute-hub.yml \
-  -e "ansible_host=192.168.253.7 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  -i ~/projects/personal/olympus-infra/inventory/compute-hub.yml \
+  -e "ansible_host=<LAN IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit onode-030c31 --check
 ```
 

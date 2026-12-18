@@ -16,9 +16,9 @@ source ~/projects/personal/.env
 ANSIBLE_CONFIG=infra/management-hub-push.cfg \
 ANSIBLE_SSH_ARGS="-o IdentityAgent=none -o StrictHostKeyChecking=no" \
 ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/<INVENTORY>.yml \
+  -i ~/projects/personal/olympus-infra/inventory/<INVENTORY>.yml \
   -e "ansible_host=<IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit <HOSTNAME> --tags=<TAGS>
 ```
 
@@ -159,7 +159,7 @@ Append to `roles/eso-bootstrap/defaults/main.yml`:
 ```yaml
 # Pull-mode token sourcing — reads Connect token from 1Password if eso_connect_token is empty
 eso_op_token_file: /etc/olympus/op-service-account-token
-eso_op_connect_token_ref: "op://Dev/onepassword-connect-token/credential"
+eso_op_connect_token_ref: "<1Password ref>"
 ```
 
 Full file after change:
@@ -174,7 +174,7 @@ eso_kubectl_context: ""
 eso_kubectl_become: "{{ ansible_facts['system'] != 'Darwin' }}"
 # Pull-mode token sourcing — reads Connect token from 1Password if eso_connect_token is empty
 eso_op_token_file: /etc/olympus/op-service-account-token
-eso_op_connect_token_ref: "op://Dev/onepassword-connect-token/credential"
+eso_op_connect_token_ref: "<1Password ref>"
 ```
 
 - [ ] **Step 2: Prepend OP fetch block to tasks/main.yml**
@@ -284,7 +284,7 @@ git add roles/eso-bootstrap/defaults/main.yml \
 git commit -m "feat(eso-bootstrap): pull-mode token sourcing via 1Password
 
 In push mode, eso_connect_token is provided via vault — new tasks skip.
-In pull mode, token is fetched from op://Dev/onepassword-connect-token/credential
+In pull mode, token is fetched from <1Password ref>
 using the host's OP service account token. end_host gate prevents silent
 failures when neither token source is available."
 ```
@@ -471,13 +471,13 @@ Management-hub is the safest first verification: 1password-connect is already de
 - [ ] **Step 1: Run 1password-connect + eso-bootstrap tags against naraka-01**
 
 ```bash
-cd /Users/nwilliams-lucas/projects/personal/olympus-sdk && source ~/projects/personal/.env
+cd ~/projects/personal/olympus-sdk && source ~/projects/personal/.env
 ANSIBLE_CONFIG=infra/management-hub-push.cfg \
 ANSIBLE_SSH_ARGS="-o IdentityAgent=none -o StrictHostKeyChecking=no" \
 ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/management-hub.yml \
-  -e "ansible_host=100.65.140.75 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  -i ~/projects/personal/olympus-infra/inventory/management-hub.yml \
+  -e "ansible_host=<tailnet IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit management-hub \
   --tags=1password-connect,eso-bootstrap
 ```
@@ -490,9 +490,9 @@ Expected: 0 failed, 0 unreachable. 1password-connect shows `changed: false` (alr
 ANSIBLE_CONFIG=infra/management-hub-push.cfg \
 ANSIBLE_SSH_ARGS="-o IdentityAgent=none -o StrictHostKeyChecking=no" \
 ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/management-hub.yml \
-  -e "ansible_host=100.65.140.75 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  -i ~/projects/personal/olympus-infra/inventory/management-hub.yml \
+  -e "ansible_host=<tailnet IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit management-hub \
   --tags=ddclient
 ```
@@ -502,7 +502,7 @@ Expected: 0 failed. ddclient tasks run and resolve to mostly `ok`.
 - [ ] **Step 3: Verify eso-bootstrap seeded the secret on management-hub**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@100.65.140.75 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<tailnet IP> \
   'sudo -i kubectl get secret eso-op-connect-token -n external-secrets 2>/dev/null && echo "SECRET EXISTS" || echo "NOT FOUND"'
 ```
 
@@ -514,9 +514,9 @@ Expected: `SECRET EXISTS`.
 ANSIBLE_CONFIG=infra/management-hub-push.cfg \
 ANSIBLE_SSH_ARGS="-o IdentityAgent=none -o StrictHostKeyChecking=no" \
 ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/compute-hub.yml \
-  -e "ansible_host=192.168.253.7 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  -i ~/projects/personal/olympus-infra/inventory/compute-hub.yml \
+  -e "ansible_host=<LAN IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit onode-030c31 \
   --tags=1password-connect,eso-bootstrap
 ```
@@ -529,9 +529,9 @@ Expected: 0 failed. 1password-connect Helm install shows changed (first time). e
 ANSIBLE_CONFIG=infra/management-hub-push.cfg \
 ANSIBLE_SSH_ARGS="-o IdentityAgent=none -o StrictHostKeyChecking=no" \
 ansible-playbook \
-  -i /Users/nwilliams-lucas/projects/personal/olympus-infra/inventory/ai-hub.yml \
-  -e "ansible_host=100.95.232.41 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
-  /Users/nwilliams-lucas/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
+  -i ~/projects/personal/olympus-infra/inventory/ai-hub.yml \
+  -e "ansible_host=<tailnet IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  ~/projects/personal/olympus-infra/playbooks/pull/olympus.yml \
   --limit ai-hub \
   --tags=1password-connect,eso-bootstrap
 ```
@@ -541,7 +541,7 @@ Expected: 0 failed. Helm install uses `/var/ansible/.kube/config` (Colima contex
 - [ ] **Step 6: Verify ai-hub ESO secret**
 
 ```bash
-ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@100.95.232.41 \
+ssh -i ~/.ssh/ansible -o IdentityAgent=none ansible@<tailnet IP> \
   'export KUBECONFIG=/var/ansible/.kube/config PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"; \
    kubectl get secret eso-op-connect-token -n external-secrets 2>/dev/null && echo "OK" || echo "NOT FOUND"'
 ```

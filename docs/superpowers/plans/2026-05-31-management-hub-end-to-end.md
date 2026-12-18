@@ -8,7 +8,7 @@
 
 **Tech Stack:** Ansible 2.15+, systemd, open-iscsi, multipath-tools, Atlas Rust daemon, 1Password CLI (`op`).
 
-**Environment note:** Before any push/ad-hoc run from olympus-sdk, run `source ~/projects/personal/.env`. Pass vars via pull inventory override pattern: `-i olympus-infra/inventory/management-hub.yml -e "ansible_host=100.65.140.75 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible"`.
+**Environment note:** Before any push/ad-hoc run from olympus-sdk, run `source ~/projects/personal/.env`. Pass vars via pull inventory override pattern: `-i olympus-infra/inventory/management-hub.yml -e "ansible_host=<tailnet IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible"`.
 
 **Discovered state on naraka-01 (2026-05-31):**
 - `open-iscsi` 2.1.10 and `multipath-tools` 0.9.9 already installed, `multipathd` active
@@ -367,14 +367,14 @@ cd /path/to/olympus-sdk
 source ~/projects/personal/.env
 ANSIBLE_CONFIG=infra/management-hub-push.cfg ansible-playbook \
   -i /path/to/olympus-infra/inventory/management-hub.yml \
-  -e "ansible_host=100.65.140.75 ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
+  -e "ansible_host=<tailnet IP> ansible_connection=ssh ansible_user=ansible ansible_ssh_private_key_file=~/.ssh/ansible" \
   /path/to/olympus-infra/playbooks/pull/management-hub.yml
 ```
 
 - [ ] **Step 1: Check current initiator name before running**
 
 ```bash
-ssh -i ~/.ssh/ansible -o StrictHostKeyChecking=no ansible@100.65.140.75 \
+ssh -i ~/.ssh/ansible -o StrictHostKeyChecking=no ansible@<tailnet IP> \
   'sudo cat /etc/iscsi/initiatorname.iscsi'
 ```
 
@@ -392,7 +392,7 @@ Run the ad-hoc push command above. Watch for:
 - [ ] **Step 3: Verify initiator name updated**
 
 ```bash
-ssh -i ~/.ssh/ansible -o StrictHostKeyChecking=no ansible@100.65.140.75 \
+ssh -i ~/.ssh/ansible -o StrictHostKeyChecking=no ansible@<tailnet IP> \
   'sudo cat /etc/iscsi/initiatorname.iscsi'
 ```
 
@@ -401,7 +401,7 @@ Expected: `InitiatorName=iqn.2004-04.net.olympus:naraka-01`
 - [ ] **Step 4: Verify atlas is registered and running**
 
 ```bash
-ssh -i ~/.ssh/ansible -o StrictHostKeyChecking=no ansible@100.65.140.75 \
+ssh -i ~/.ssh/ansible -o StrictHostKeyChecking=no ansible@<tailnet IP> \
   'sudo -u atlas HOME=/var/lib/atlas atlas status && systemctl is-active atlas'
 ```
 
@@ -417,7 +417,7 @@ active
 - [ ] **Step 5: Trigger ansible-pull on naraka-01 and monitor**
 
 ```bash
-ssh -i ~/.ssh/ansible ansible@100.65.140.75 \
+ssh -i ~/.ssh/ansible ansible@<tailnet IP> \
   'sudo -u ansible /usr/bin/ansible-pull \
     -U https://github.com/nwlnexus/olympus-infra.git \
     -i inventory/management-hub.yml \

@@ -160,7 +160,7 @@ Atlas has never been installed on naraka-01. The role will:
 1. Download binary from `https://assets.nwlnexus.net/install/atlas` (install.sh)
 2. Create `atlas` system user (home `/var/lib/atlas`, nologin)
 3. `atlas status` → exit 1 (not registered)
-4. Fetch bootstrap key from `op://Dev/hermes-secrets/bootstrap-key` via OP SA token at `/etc/olympus/op-service-account-token`
+4. Fetch bootstrap key from `<1Password ref>` via OP SA token at `/etc/olympus/op-service-account-token`
 5. Run `atlas setup --server https://api.nwlnexus.net --bootstrap-key <key>` as atlas user → registers `naraka-01` with Hermes
 6. Deploy systemd units and start service
 

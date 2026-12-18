@@ -102,7 +102,7 @@ The eso-bootstrap role requires `eso_connect_token`. In push mode this comes fro
 ```yaml
 # roles/eso-bootstrap/defaults/main.yml additions
 eso_op_token_file: /etc/olympus/op-service-account-token
-eso_op_connect_token_ref: "op://Dev/onepassword-connect-token/credential"
+eso_op_connect_token_ref: "<1Password ref>"
 ```
 
 **New tasks prepended to `roles/eso-bootstrap/tasks/main.yml`** (before the namespace create task):

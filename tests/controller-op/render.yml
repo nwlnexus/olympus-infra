@@ -55,7 +55,7 @@
           vars:
             _k3s_state: present
             k3s_ha: true
-            k3s_token_op_ref: "op://Dev/test-k3s/password"
+            k3s_join_op_item: "op://Dev/test-k3s/password"
 
     - name: "1: one controller read, both hosts have the token"
       vars:
@@ -80,7 +80,7 @@
           vars:
             _ddclient_state: present
             ddclient_cf_api_token: ""
-            ddclient_cf_token_op_ref: "op://Dev/test-dd/credential"
+            ddclient_cf_op_item: "op://Dev/test-dd/credential"
 
     - name: "2: one more controller read, both hosts have the token"
       vars:
@@ -140,7 +140,7 @@
           vars:
             _k3s_state: present
             k3s_agent: true
-            k3s_token_op_ref: "op://Dev/test-k3s/password"
+            k3s_join_op_item: "op://Dev/test-k3s/password"
         - name: "3: not reached"
           ansible.builtin.set_fact:
             _read_failed: false
@@ -169,7 +169,7 @@
     _repo: "{{ playbook_dir }}/../.."
     _atlas: "{{ lookup('ansible.builtin.file', _repo ~ '/roles/atlas/tasks/main.yml') | from_yaml }}"
     _ts_linux: "{{ lookup('ansible.builtin.file', _repo ~ '/roles/tailscale/tasks/linux.yml') | from_yaml }}"
-    _mac_agents: "{{ lookup('ansible.builtin.file', _repo ~ '/inventory/group_vars/k3s_mac_agents.yml') | from_yaml }}"
+    _mac_agents: "{{ lookup('ansible.builtin.file', _repo ~ '/tests/fixtures/inventory/group_vars/k3s_mac_agents.yml') | from_yaml }}"
   tasks:
     - name: atlas reads the bootstrap key on the controller and enrols with it on stdin only
       vars:

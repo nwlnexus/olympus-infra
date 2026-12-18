@@ -15,8 +15,8 @@
 # Run from olympus-infra on ai-agent-host (AP="env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN
 # -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook"):
 #
-#   $AP -i inventory/olympus.yml playbooks/push/join-k3s-agent.yml --limit mmini-01-vm --check --diff
-#   $AP -i inventory/olympus.yml playbooks/push/join-k3s-agent.yml --limit mmini-01-vm
+#   $AP playbooks/push/join-k3s-agent.yml --limit mmini-01-vm --check --diff
+#   $AP playbooks/push/join-k3s-agent.yml --limit mmini-01-vm
 #
 # Check mode runs the read-only pre-checks, then renders the role without installing
 # anything; the etcd snapshot, the confirmation and the post-checks are skipped.
@@ -66,8 +66,8 @@
           - not (k3s_ha | default(false) | bool)
           - not (k3s_primary | default(false) | bool)
           - not (k3s_init | default(false) | bool)
-          - k3s_server_url == 'https://192.168.253.2:6443'
-          - k3s_token_op_ref | default('') != ''
+          - k3s_server_url == 'https://' ~ hostvars[_ref]['k3s_vip'] ~ ':6443'
+          - k3s_join_op_item | default('') != ''
           - k3s_version is match('^v[0-9]+\\.[0-9]+\\.[0-9]+\\+k3s[0-9]+$')
           - k3s_mac_host_label in ['mac-mini', 'mac-studio']
           - ('olympus.io/host=' ~ k3s_mac_host_label) in k3s_node_labels
@@ -88,7 +88,7 @@
         fail_msg: >-
           k3s_node_ip is '{{ k3s_node_ip | default('') }}' and {{ inventory_hostname }} has
           {{ ansible_facts['all_ipv4_addresses'] | join(', ') }}. Set k3s_node_ip in
-          inventory/host_vars/{{ inventory_hostname }}.yml to the VM's DHCP reservation.
+          the host variables of {{ inventory_hostname }} (Hermes) to the VM's DHCP reservation.
         quiet: true
       tags: [always]
 

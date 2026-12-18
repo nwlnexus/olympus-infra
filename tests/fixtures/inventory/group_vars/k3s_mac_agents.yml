@@ -1,3 +1,5 @@
+# Test fixture, not the live inventory (olympus-sdk#1392): Hermes serves that. Addresses, 1Password
+# references and IDs here are placeholders; the shape follows the variables Hermes holds.
 ---
 # k3s_mac_agents - the Linux arm64 VMs on the Macs (mmini-01-vm, mmini-02-vm: olympus-sdk#694, decision H20;
 # data-hub-vm: #701, which sets k3s_mac_host_label: mac-studio). Joined as k3s AGENTS: no etcd, no control plane,
@@ -19,8 +21,8 @@ k3s_ha: false
 k3s_primary: false
 k3s_init: false
 k3s_agent: true
-k3s_server_url: "https://192.168.253.2:6443"
-k3s_token_op_ref: "op://Dev/compute-hub-k3s-token/password"
+k3s_server_url: "https://192.0.2.2:6443"
+k3s_join_op_item: "op://test-vault/test-k3s/password"
 
 # Applied at registration (config.yaml node-label/node-taint), so no pod lands before
 # the taint exists, and kept in the file across restarts.
@@ -54,8 +56,9 @@ tailscale_tags:
   - "tag:k8s"
 tailscale_services:
   - ssh
-tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-id', vault='Dev') }}"
-tailscale_oauth_client_secret: "{{ lookup('community.general.onepassword', 'ansible-tailscale-oauth', field='client-secret', vault='Dev') }}"
+tailscale_oauth_client_id: "{{ lookup('community.general.onepassword', 'test-tailscale-oauth', field='client-id', vault='test-vault') }}"
+tailscale_oauth_op_item: "test-tailscale-oauth"
+tailscale_oauth_op_vault: "test-vault"
 
 # --- baseline ---
 # The VM is cloud-image Ubuntu on a bridged virtio NIC: baseline_k8s_node_network

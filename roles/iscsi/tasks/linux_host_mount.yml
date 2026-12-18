@@ -6,7 +6,7 @@
 # PATH is the controller's own.
 - name: Fetch iSCSI storage address from 1Password (controller)
   ansible.builtin.command:
-    argv: [op, read, "op://Dev/{{ iscsi_op_item }}/storageAddress"]
+    argv: [op, read, "{{ ['op:/', iscsi_op_vault, iscsi_op_item, 'storageAddress'] | join('/') }}"]
   environment:
     PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _iscsi_op_portal
@@ -19,7 +19,7 @@
 
 - name: Fetch iSCSI target IQN from 1Password (controller)
   ansible.builtin.command:
-    argv: [op, read, "op://Dev/{{ iscsi_op_item }}/iqn"]
+    argv: [op, read, "{{ ['op:/', iscsi_op_vault, iscsi_op_item, 'iqn'] | join('/') }}"]
   environment:
     PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _iscsi_op_iqn
@@ -32,7 +32,7 @@
 
 - name: Fetch iSCSI CHAP username from 1Password (controller)
   ansible.builtin.command:
-    argv: [op, read, "op://Dev/{{ iscsi_op_item }}/chapInitiatorUsername"]
+    argv: [op, read, "{{ ['op:/', iscsi_op_vault, iscsi_op_item, 'chapInitiatorUsername'] | join('/') }}"]
   environment:
     PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _iscsi_op_chap_user
@@ -45,7 +45,7 @@
 
 - name: Fetch iSCSI CHAP password from 1Password (controller)
   ansible.builtin.command:
-    argv: [op, read, "op://Dev/{{ iscsi_op_item }}/chapInitiatorPassword"]
+    argv: [op, read, "{{ ['op:/', iscsi_op_vault, iscsi_op_item, 'chapInitiatorPassword'] | join('/') }}"]
   environment:
     PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
   register: _iscsi_op_chap_password

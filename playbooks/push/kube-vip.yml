@@ -10,15 +10,15 @@
 # This play only writes that file (and its directory). It never installs,
 # restarts or reconfigures k3s, and needs no secrets. Run from olympus-infra:
 #
-#   ansible-playbook -i inventory/olympus.yml playbooks/push/kube-vip.yml \
+#   ansible-playbook playbooks/push/kube-vip.yml \
 #     --tags kube-vip --check --diff
-#   ansible-playbook -i inventory/olympus.yml playbooks/push/kube-vip.yml \
+#   ansible-playbook playbooks/push/kube-vip.yml \
 #     --tags kube-vip
 #
 # k3s applies the new file within ~15 s. Then check:
 #   kubectl -n kube-system get ds kube-vip-ds        # one pod per server (5 after HW9)
 #   kubectl -n kube-system get lease plndr-cp-lock   # one holder
-#   curl -sk -o /dev/null -w '%{http_code}' https://192.168.253.2:6443/readyz  # 401
+#   curl -sk -o /dev/null -w '%{http_code}' https://<k3s_vip>:6443/readyz  # 401
 #
 # The DaemonSet is OnDelete, so a pod-template change (image, env) rolls
 # nothing by itself. Roll it by hand, one pod at a time, the lease holder last:

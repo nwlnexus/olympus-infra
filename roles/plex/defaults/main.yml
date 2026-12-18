@@ -5,7 +5,7 @@ plex_tmp_dir: /tmp/plextmp
 
 # Firewall
 plex_ufw_tailscale_src: "100.64.0.0/10"   # Tailscale CGNAT range
-plex_ufw_lan_src: "192.168.253.0/24"       # LAN CIDR for local clients (TVs, phones, etc.)
+plex_ufw_lan_src: ""   # LAN CIDR for local clients (TVs, phones, etc.); from the inventory (olympus-sdk#1392)
 
 # Set true to open local discovery ports (GDM + DLNA) to LAN
 # Required for Plex clients to find the server without manual IP entry

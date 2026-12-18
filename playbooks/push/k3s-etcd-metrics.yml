@@ -17,7 +17,7 @@
 #   3. `sudo systemctl restart k3s` on that server, wait for the node to be Ready;
 #   4. `curl -s http://<node-ip>:2381/metrics` answers from another node, and
 #      scripts/k3s-health-gate.sh passes again before the next server.
-# Needs no secrets. Run from olympus-infra with inventory/olympus.yml (the role reads
+# Needs no secrets. Run from olympus-infra, inventory from Hermes (the role reads
 # every k3s group to build the allowed source list).
 
 - name: etcd metrics on the k3s servers

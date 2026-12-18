@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests for inventory-dynamic/hermes.py (olympus-sdk#1392).
+"""Offline tests for inventory/hermes.py (olympus-sdk#1392).
 
 A stub HTTP server on 127.0.0.1 plays Hermes; the script runs as a subprocess with a temporary
 XDG_CACHE_HOME. Hostnames and addresses are fake (documentation ranges). Standard library only:
@@ -16,7 +16,7 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "inventory-dynamic", "hermes.py")
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "inventory", "hermes.py")
 TOKEN = "test-token-not-a-secret-0123456789"
 
 DOC = {

@@ -98,6 +98,16 @@
     - baseline_firewall_enabled | bool
     - baseline_firewall_lan_extra_ports | length > 0
 
+- name: UFW — the LAN CIDR is set for LAN-scoped ports (inventory)
+  ansible.builtin.assert:
+    that: baseline_firewall_lan_cidr | length > 0
+    fail_msg: baseline_firewall_lan_cidr is empty; it comes from the inventory (olympus-sdk#1392).
+    quiet: true
+  when:
+    - baseline_state == "present"
+    - baseline_firewall_enabled | bool
+    - baseline_firewall_lan_extra_ports | length > 0
+
 - name: UFW — allow LAN-scoped ports
   community.general.ufw:
     rule: allow

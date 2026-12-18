@@ -5,8 +5,8 @@
 # A host without baseline_root_lv_size is skipped.
 #
 # Per host, --check first (it prints the size it would set), then for real:
-#   ansible-playbook -i inventory/olympus.yml playbooks/push/root-lv.yml --limit <host> --check
-#   ansible-playbook -i inventory/olympus.yml playbooks/push/root-lv.yml --limit <host>
+#   ansible-playbook playbooks/push/root-lv.yml --limit <host> --check
+#   ansible-playbook playbooks/push/root-lv.yml --limit <host>
 # Verify: df -BG / shows the new size. There is no rollback (ext4 does not shrink online);
 # the VG space stays allocated to root.
 

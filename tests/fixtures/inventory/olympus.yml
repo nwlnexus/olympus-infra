@@ -1,9 +1,11 @@
+# Test fixture, not the live inventory (olympus-sdk#1392): Hermes serves that. Addresses, 1Password
+# references and IDs here are placeholders; the shape follows the variables Hermes holds.
 ---
 # Unified olympus cluster inventory — push-mode (SSH).
 # Used by push playbooks: playbooks/push/join-naraka-agent.yml, etc.
 # The k3s role vars come from group_vars/compute_hub.yml and group_vars/management-hub.yml.
 #
-# Control-plane: 5 onodes (HA etcd, kube-vip VIP 192.168.253.2); 2 of them in agent_services
+# Control-plane: 5 onodes (HA etcd, kube-vip VIP 192.0.2.2); 2 of them in agent_services
 # Agent: naraka-01 (128 GB RAM, 4 CPUs; general worker, no taint since olympus-sdk#567)
 # Agents, arm64: mmini-01-vm, mmini-02-vm, data-hub-vm (Tart VMs on the Mac minis and data-hub; tainted, olympus-sdk#694, #701)
 # Data tier: data-hub (macOS, native LaunchDaemons — NOT a k8s node)
@@ -17,26 +19,24 @@ all:
     compute_hub:
       hosts:
         onode-030c31:
-          ansible_host: 192.168.253.7
+          ansible_host: 192.0.2.7
         onode-0312ce:
-          ansible_host: 192.168.253.8
+          ansible_host: 192.0.2.8
         onode-0314ac:
-          ansible_host: 192.168.253.9
+          ansible_host: 192.0.2.9
       vars:
         ansible_connection: ssh
         ansible_user: ansible
-        ansible_ssh_private_key_file: ~/.ssh/ansible
         ansible_python_interpreter: /usr/bin/python3
 
     # ── k3s agent (naraka-01 — general worker, no placement label/taint) ────
     k3s_agents:
       hosts:
         naraka-01:
-          ansible_host: 192.168.253.14
+          ansible_host: 192.0.2.14
       vars:
         ansible_connection: ssh
         ansible_user: ansible
-        ansible_ssh_private_key_file: ~/.ssh/ansible
         ansible_python_interpreter: /usr/bin/python3
 
     # ── k3s agents, Mac-mini arm64 VMs (olympus-sdk#694, decision H20) ───────
@@ -57,7 +57,6 @@ all:
       vars:
         ansible_connection: ssh
         ansible_user: ansible
-        ansible_ssh_private_key_file: ~/.ssh/ansible
         ansible_python_interpreter: /usr/bin/python3
 
     # ── k3s control-plane, second pool (HW9, olympus-sdk#567) ────────────────
@@ -70,13 +69,12 @@ all:
     agent_services:
       hosts:
         onode-0636e4:
-          ansible_host: 192.168.253.11
+          ansible_host: 192.0.2.11
         onode-062caa:
-          ansible_host: 192.168.253.12
+          ansible_host: 192.0.2.12
       vars:
         ansible_connection: ssh
         ansible_user: ansible
-        ansible_ssh_private_key_file: ~/.ssh/ansible
         ansible_python_interpreter: /usr/bin/python3
 
     # ── Data tier (data-hub — macOS data services, NOT a k8s node) ────────────
@@ -85,11 +83,10 @@ all:
         data-hub:
           # LAN sshd, not Tailscale SSH: Tailscale SSH sessions have no Full Disk Access on macOS, so dscl
           # deletes (and other TCC-guarded steps) fail with eDSPermissionError (olympus-sdk#701).
-          ansible_host: 192.168.253.5
+          ansible_host: 192.0.2.5
       vars:
         ansible_connection: ssh
         ansible_user: nwilliams-lucas
-        ansible_ssh_private_key_file: ~/.ssh/ansible
         ansible_python_interpreter: /usr/bin/python3
 
     # Same host again, as the group that inventory/group_vars/data_hub.yml targets
@@ -104,11 +101,10 @@ all:
     inference_server:
       hosts:
         a9-mega:
-          ansible_host: 192.168.253.15
+          ansible_host: 192.0.2.15
       vars:
         ansible_connection: ssh
         ansible_user: ansible
-        ansible_ssh_private_key_file: ~/.ssh/ansible
         ansible_python_interpreter: /usr/bin/python3
 
     # ── Every k3s server (etcd member) ──────────────────────────────────────

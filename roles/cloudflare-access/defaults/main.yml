@@ -102,7 +102,7 @@ cloudflare_access_rotate_hosts: []
 cloudflare_access_rotate_grace_hours: 24
 cloudflare_access_refresh_hosts: []
 
-# --- 1Password (where the nix module reads the token: op://Dev/memory-access-tokens/<host>-id) -------
+# --- 1Password (the vault the nix module reads the token from) ------------------------------------
 cloudflare_access_op_vault: "Dev"
 # How the role runs `op` for the item it writes. The op CLI refuses `item create/edit/list` under
 # 1Password Connect, and the repos' .envrc exports both Connect and a service account, so the Connect

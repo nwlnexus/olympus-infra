@@ -102,7 +102,7 @@
   connection: local
   gather_facts: false
   vars:
-    # Same account as cloudflared_account_id in inventory/group_vars/compute_hub.yml (tests check it).
+    # Same account as cloudflared_account_id in the compute_hub group variables (Hermes).
     cloudflare_access_account_id: "1b15dcdab99d4e8d5babb3dc6b1adaec"
     # The owner MCP portal is live (olympus-sdk#923): keep managing it on every run.
     cloudflare_access_mcp_portal_enabled: true

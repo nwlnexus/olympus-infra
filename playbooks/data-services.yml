@@ -18,7 +18,7 @@
 # Usage (from olympus-sdk, which holds the push config):
 #   make data-services
 # or:
-#   ansible-playbook -i ../olympus-infra/inventory/olympus.yml --limit data_services \
+#   ansible-playbook -i ../olympus-infra/inventory/hermes.py --limit data_services \
 #     ../olympus-infra/playbooks/data-services.yml [--check --diff] [--tags ollama,llama-server,litellm]
 #
 # `--tags llama_server_prepare` only installs/pins llama.cpp and downloads/verifies the

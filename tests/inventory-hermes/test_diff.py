@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Offline tests for scripts/inventory-diff.sh (olympus-sdk#1392). The static side is a small fake inventory;
-the dynamic side is inventory-dynamic/hermes.py against a stub Hermes serving (a variation of) the same data.
+the dynamic side is inventory/hermes.py against a stub Hermes serving (a variation of) the same data.
 Needs ansible-inventory and jq. Run: python3 tests/inventory-hermes/test_diff.py"""
 import copy
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -14,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DIFF = os.path.join(ROOT, "scripts", "inventory-diff.sh")
+HERMES = os.path.join(ROOT, "inventory", "hermes.py")
 STATIC = os.path.join(HERE, "static", "inventory.yml")
 TOKEN = "test-token-not-a-secret"
 SENTINEL = "sentinel-value-should-not-be-printed"
@@ -105,6 +107,38 @@ class DiffTest(unittest.TestCase):
             out = subprocess.run([DIFF, "--static", STATIC], capture_output=True, text=True, env=env, cwd=ROOT, timeout=120)
         self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
         self.assertNotIn(TOKEN, out.stdout + out.stderr)
+
+    def test_static_side_is_required(self):
+        out = subprocess.run([DIFF], capture_output=True, text=True, cwd=ROOT, timeout=60, check=False)
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn("--static PATH or --static-rev REV", out.stderr)
+
+    def test_static_from_a_git_revision(self):
+        # A throwaway repository whose first commit holds the static inventory and whose second removed it,
+        # like the switch-over: --static-rev HEAD^ diffs against the inventory that is gone from the tree.
+        Stub.doc = copy.deepcopy(self.base)
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as cache:
+            repo = os.path.join(tmp, "repo")
+            os.makedirs(os.path.join(repo, "scripts"))
+            shutil.copy(DIFF, os.path.join(repo, "scripts"))
+            shutil.copytree(os.path.join(HERE, "static"), os.path.join(repo, "inventory"))
+            os.rename(os.path.join(repo, "inventory", "inventory.yml"), os.path.join(repo, "inventory", "olympus.yml"))
+            git = ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            subprocess.run([*git, "add", "-A"], check=True)
+            subprocess.run([*git, "commit", "-qm", "static"], check=True)
+            subprocess.run([*git, "rm", "-rq", "inventory"], check=True)
+            subprocess.run([*git, "commit", "-qm", "switch-over"], check=True)
+            env = dict(os.environ, HERMES_URL=self.url, HERMES_INVENTORY_TOKEN=TOKEN, XDG_CACHE_HOME=cache)
+            script = os.path.join(repo, "scripts", "inventory-diff.sh")
+            out = subprocess.run([script, "--static-rev", "HEAD^", "--dynamic", HERMES], capture_output=True, text=True,
+                                 env=env, cwd=repo, timeout=120, check=False)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            self.assertIn("equal (3 hosts", out.stdout)
+            out = subprocess.run([script, "--static-rev", "HEAD", "--dynamic", HERMES], capture_output=True, text=True,
+                                 env=env, cwd=repo, timeout=120, check=False)
+            self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+            self.assertIn("cannot read the static inventory at HEAD", out.stderr)
 
 
 if __name__ == "__main__":

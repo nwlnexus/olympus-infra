@@ -4,7 +4,7 @@ llama.cpp `llama-server` on Ubuntu (systemd): one unit per model, a stall watchd
 timer, a per-instance connection cap, and the amdgpu/TTM kernel parameters for the GEEKOM A9
 (Ryzen AI Max+ 395 "Strix Halo", 128 GB unified memory). Linux twin of `roles/llama-server` (macOS,
 data-hub): `inference_server_models` and `inference_server_instances` have the same shape as
-`llama_server_models` / `llama_server_instances`. `inventory/group_vars/inference_server.yml` carries the
+`llama_server_models` / `llama_server_instances`. The `inference_server` group variables (Hermes) carry the
 27B on 8081 (data-hub's twin was retired in olympus-sdk#701), the embedder on 8083 (same pins and args as
 data-hub's) and the A9-only coder instances (olympus-sdk#460: 9B coder-light 8082, 35B-A3B coder-medium
 8084, dedicated 27B coder-heavy 8085). `tests/inference-server` asserts the shared embedder and its pin
@@ -147,12 +147,12 @@ Nothing in the repo targets the box until step 3. Steps 1-2 are on the A9, 3-8 a
 2. **BIOS (precondition, before step 1).** Set the UMA frame buffer to the minimum (0.5 GB, per AMD) so the OS sees about 120+ GB
    (`free -g` at least 120); the TTM parameters provide the GPU memory.
 3. **Fill in the inventory** (one PR to this repo; the host name and address are the only values to add):
-   - `inventory/olympus.yml`, group `inference_server`: add `a9-mega` with `ansible_host: <LAN IP>` (LAN address, push runs).
-   - `inventory/group_vars/inference_server.yml`: set `inference_server_tailscale_ip` (marked `TODO`) and flip `inference_server_state` to `present`
+   - Inventory (Hermes), group `inference_server`: add `a9-mega` with `ansible_host: <LAN IP>` (LAN address, push runs).
+   - `inference_server` group variables: set `inference_server_tailscale_ip` (marked `TODO`) and flip `inference_server_state` to `present`
      (a later PR, once the tailnet address is known; `tailscale_hostname` is already `a9-mega`). Merge only after `validate` is green.
 4. **Prepare: the prepare tag** (installs packages, downloads llama.cpp and ~52 GB of GGUF (27B 19.5, 35B-A3B 26.5, 9B 5.7, embedder 0.3 GB; the old 7B stays on disk, 4.7 GB), no unit touched). From olympus-infra,
    push the role with `playbooks/push/inference-server.yml` (olympus-infra#167; it needs no secrets, and the host holds no 1Password token):
-   `ansible-playbook -i inventory/olympus.yml playbooks/push/inference-server.yml --limit <a9-host-name> --tags inference_server_prepare`.
+   `ansible-playbook playbooks/push/inference-server.yml --limit <a9-host-name> --tags inference_server_prepare`.
    Then once more with `-e inference_server_verify_checksums=true` to check every sha256.
 5. **Kernel parameters.** Run the same command with `--tags inference_server_kernel` (or the full role). The play prints `REBOOT REQUIRED`.
    **Reboot the host yourself** (the role never does), then verify `/sys/module/ttm/parameters/pages_limit` is `25165824`.

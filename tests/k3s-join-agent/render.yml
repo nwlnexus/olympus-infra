@@ -2,7 +2,8 @@
 # Offline checks for the Mac-mini arm64 agent join (olympus-sdk#694); no host, no root, no secrets.
 #   ansible-playbook -i tests/k3s-join-agent/inventory.yml tests/k3s-join-agent/render.yml
 #
-# 1. inventory/olympus.yml: k3s_mac_agents holds the two VMs and is neither inside
+# The inventory files are the fixture in tests/fixtures/inventory (the live inventory is in Hermes).
+# 1. olympus.yml: k3s_mac_agents holds the two VMs and is neither inside
 #    k3s_servers nor sharing a host with any server or agent group.
 # 2. group_vars/k3s_mac_agents.yml: an agent (no HA, no cluster-init), the cluster's
 #    server URL, token reference and kubelet reservations (same as compute_hub), the
@@ -21,10 +22,10 @@
   tasks:
     - name: Load the inventory, group vars, host vars and the k3s role tasks
       ansible.builtin.set_fact:
-        inv: "{{ lookup('ansible.builtin.file', repo ~ '/inventory/olympus.yml') | from_yaml }}"
-        gv: "{{ lookup('ansible.builtin.file', repo ~ '/inventory/group_vars/k3s_mac_agents.yml') | from_yaml }}"
-        gv_hub: "{{ lookup('ansible.builtin.file', repo ~ '/inventory/group_vars/compute_hub.yml') | from_yaml }}"
-        gv_all: "{{ lookup('ansible.builtin.file', repo ~ '/inventory/group_vars/all.yml') | from_yaml }}"
+        inv: "{{ lookup('ansible.builtin.file', repo ~ '/tests/fixtures/inventory/olympus.yml') | from_yaml }}"
+        gv: "{{ lookup('ansible.builtin.file', repo ~ '/tests/fixtures/inventory/group_vars/k3s_mac_agents.yml') | from_yaml }}"
+        gv_hub: "{{ lookup('ansible.builtin.file', repo ~ '/tests/fixtures/inventory/group_vars/compute_hub.yml') | from_yaml }}"
+        gv_all: "{{ lookup('ansible.builtin.file', repo ~ '/tests/fixtures/inventory/group_vars/all.yml') | from_yaml }}"
         k3s_tasks: "{{ lookup('ansible.builtin.file', repo ~ '/roles/k3s/tasks/linux.yml') | from_yaml }}"
         play_text: "{{ lookup('ansible.builtin.file', repo ~ '/playbooks/push/join-k3s-agent.yml') }}"
 
@@ -46,7 +47,7 @@
 
     - name: Each VM has host vars with the Mac host and a node IP slot
       ansible.builtin.include_vars:
-        file: "{{ repo }}/inventory/host_vars/{{ item }}.yml"
+        file: "{{ repo }}/tests/fixtures/inventory/host_vars/{{ item }}.yml"
         name: "hv_{{ item | replace('-', '_') }}"
       loop: "{{ vm_names }}"
 
@@ -70,8 +71,8 @@
           - not gv.k3s_primary
           - not gv.k3s_init
           - gv.k3s_server_url == 'https://' ~ gv_hub.k3s_vip ~ ':6443'
-          - gv.k3s_token_op_ref == gv_hub.k3s_token_op_ref
-          - gv.k3s_token_op_ref is match('^op://')
+          - gv.k3s_join_op_item == gv_hub.k3s_join_op_item
+          - gv.k3s_join_op_item is match('^op://')
           - "'k3s_token' not in gv"
           - gv.k3s_kubelet_args == gv_hub.k3s_kubelet_args
           - gv.k3s_mac_host_label == 'mac-mini'
@@ -157,7 +158,7 @@
         cfg: "{{ _cfg_raw.content | b64decode | from_yaml }}"
       ansible.builtin.assert:
         that:
-          - cfg.server == 'https://192.168.253.2:6443'
+          - cfg.server == 'https://192.0.2.2:6443'
           - cfg.token == 'test-token'
           - cfg['node-ip'] == '192.168.253.250'
           - "'cluster-init' not in cfg"

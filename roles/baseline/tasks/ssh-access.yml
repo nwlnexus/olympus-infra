@@ -22,9 +22,12 @@
     argv:
       - op
       - read
-      - "op://{{ baseline_op_ssh_pubkey_vault }}/{{ baseline_op_ssh_pubkey_item }}/{{ baseline_op_ssh_pubkey_field }}"
+      - "{{ _baseline_ssh_pubkey_ref }}"
   environment:
     PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
+  vars:
+    # 1Password secret reference: scheme op, then vault/item/field.
+    _baseline_ssh_pubkey_ref: "{{ ['op:/', baseline_op_ssh_pubkey_vault, baseline_op_ssh_pubkey_item, baseline_op_ssh_pubkey_field] | join('/') }}"
   register: _baseline_ssh_pubkey_read
   delegate_to: localhost
   become: false
@@ -50,7 +53,7 @@
   ansible.builtin.assert:
     that: _baseline_ssh_pubkey is match('^(ssh-|ecdsa-|sk-)')
     fail_msg: >-
-      op://{{ baseline_op_ssh_pubkey_vault }}/{{ baseline_op_ssh_pubkey_item }}/{{ baseline_op_ssh_pubkey_field }}
+      {{ baseline_op_ssh_pubkey_vault }}/{{ baseline_op_ssh_pubkey_item }}/{{ baseline_op_ssh_pubkey_field }}
       did not read as an SSH public key on the controller (is `op` signed in?).
     quiet: true
   when:

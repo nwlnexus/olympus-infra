@@ -159,7 +159,7 @@ Append to `roles/eso-bootstrap/defaults/main.yml`:
 ```yaml
 # Pull-mode token sourcing — reads Connect token from 1Password if eso_connect_token is empty
 eso_op_token_file: /etc/olympus/op-service-account-token
-eso_op_connect_token_ref: "<1Password ref>"
+eso_connect_op_item: "<1Password ref>"
 ```
 
 Full file after change:
@@ -174,7 +174,7 @@ eso_kubectl_context: ""
 eso_kubectl_become: "{{ ansible_facts['system'] != 'Darwin' }}"
 # Pull-mode token sourcing — reads Connect token from 1Password if eso_connect_token is empty
 eso_op_token_file: /etc/olympus/op-service-account-token
-eso_op_connect_token_ref: "<1Password ref>"
+eso_connect_op_item: "<1Password ref>"
 ```
 
 - [ ] **Step 2: Prepend OP fetch block to tasks/main.yml**
@@ -205,7 +205,7 @@ Insert the following block at the VERY TOP of `roles/eso-bootstrap/tasks/main.ym
     argv:
       - op
       - read
-      - "{{ eso_op_connect_token_ref }}"
+      - "{{ eso_connect_op_item }}"
   environment:
     OP_SERVICE_ACCOUNT_TOKEN: "{{ _eso_op_token.content | b64decode | trim }}"
   register: _eso_connect_token_result

@@ -22,7 +22,7 @@
     # ── 1. group vars ──────────────────────────────────────────────────────────
     - name: Load the server group vars
       ansible.builtin.include_vars:
-        file: "{{ repo }}/inventory/group_vars/{{ item }}.yml"
+        file: "{{ repo }}/tests/fixtures/inventory/group_vars/{{ item }}.yml"
         name: "gv_{{ item }}"
       loop: [compute_hub, agent_services]
 

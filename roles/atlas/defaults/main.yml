@@ -2,7 +2,8 @@
 atlas_state: present
 atlas_server: https://api.nwlnexus.io
 atlas_install_url: https://dl.nwlnexus.io/releases/atlas/install.sh
-# Hermes bootstrap key, read on the controller with the owner's `op` sign-in (never on the host).
-atlas_op_bootstrap_key_ref: "op://CI/hermes-secrets/bootstrap-key"
+# 1Password reference of the Hermes bootstrap key, read on the controller with the owner's `op`
+# sign-in (never on the host). Set in the inventory (olympus-sdk#1392); required for an enrolment.
+atlas_op_bootstrap_key_ref: ""
 atlas_user: atlas
 atlas_home: /var/lib/atlas

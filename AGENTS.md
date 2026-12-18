@@ -39,10 +39,8 @@ olympus-infra/
 │   ├── data-services.yml     # Push playbook for data-hub: data-services + llama-server
 │   └── push/                 # Push playbooks (bootstrap-host, join-k3s-*, k3s ops, Cloudflare)
 └── inventory/
-    ├── group_vars/           # Variables per group (all.yml, data_hub.yml, etc.)
-    ├── host_vars/            # Variables per host
-    └── olympus.yml           # Unified push inventory: k3s, data tier, provisioning
-inventory-dynamic/hermes.py   # Hermes-served dynamic inventory (olympus-sdk#1392); replaces inventory/ after migration, see inventory/README.md
+    ├── hermes.py             # Dynamic inventory: hosts, groups and variables served by Hermes (olympus-sdk#1392)
+    └── README.md             # How to run it (HERMES_INVENTORY_TOKEN), cache, inventory-diff
 ```
 
 ## Managed Hosts
@@ -54,7 +52,7 @@ inventory-dynamic/hermes.py   # Hermes-served dynamic inventory (olympus-sdk#139
 | styx | Retired | Decommissioned October 2026; its pull playbook, inventory and host vars were removed with ansible-pull (olympus-sdk#344) |
 | management-hub | Retired | Historical context only; do not add new services here |
 
-### k3s server pools (inventory/olympus.yml)
+### k3s server pools (inventory groups, served by Hermes)
 
 | Group | Hosts | Notes |
 |---|---|---|
@@ -113,8 +111,8 @@ data-hub is the fallback inference node behind the A9: the cluster LiteLLM
 (`litellm_state: absent`) and the 27B instance were retired (olympus-sdk#569,
 olympus-sdk#701). `roles/llama-server` owns it; `playbooks/data-services.yml` runs
 `ollama`, `llama-server`, `litellm` (the last only to keep it removed) as a
-second play after `data-services`. Vars live in `inventory/group_vars/data_hub.yml`
-(the host is in the `data_hub` group in `inventory/olympus.yml`; before 2026-10-20 the
+second play after `data-services`. Vars live in the `data_hub` group's variables in Hermes
+(the host is in the `data_hub` group of the inventory; before 2026-10-20 the
 file was `data-hub.yml`, matched no group, and applied to nothing).
 
 History: Ollama 0.30.11's MLX engine stopped completing generations for
@@ -265,14 +263,14 @@ files".
 
 ### k3s versions
 
-- One pin for every k3s install: `k3s_version` in `inventory/group_vars/all.yml` (an exact release, e.g. `v1.35.9+k3s1`). The `k3s` role refuses to install without one; it never upgrades an installed node (`creates:` guard).
+- One pin for every k3s install: `k3s_version` in the global inventory variables (Hermes) (an exact release, e.g. `v1.35.9+k3s1`). The `k3s` role refuses to install without one; it never upgrades an installed node (`creates:` guard).
 - Upgrades go only through the system-upgrade-controller Plans in olympus-gitops (`clusters/olympus/system-upgrade/`), one minor at a time, per `docs/superpowers/plans/2026-10-04-k3s-upgrade-1.35.md`. Bump the pin here after an upgrade completes.
 - Plans pin an exact `version:` (a patch release is a one-line bump). Never add `drain` or `channel` to a Plan.
 
 ### k3s node networking
 
 Each k3s node pins its IPv4 address as `node-ip` (`k3s_node_ip` in
-`inventory/host_vars/<node>.yml`, a marked block in
+the node's host variables in Hermes, a marked block in
 `/etc/rancher/k3s/config.yaml` written by `roles/k3s/tasks/node-ip.yml`).
 Without it, k3s picks the node IP at start from the default route, and after a
 link outage it could pick the public IPv6 address and fail the etcd membership
@@ -341,9 +339,9 @@ State variables (`<role>_state: present|absent`) control whether a role installs
 Always test roles with `--check` before applying:
 
 ```bash
-ansible-playbook -i inventory/olympus.yml playbook.yml --check
-ansible-playbook -i inventory/olympus.yml playbook.yml --diff --check
-ansible-playbook -i inventory/olympus.yml --limit data_services playbooks/data-services.yml \
+ansible-playbook playbook.yml --check
+ansible-playbook playbook.yml --diff --check
+ansible-playbook --limit data_services playbooks/data-services.yml \
   --check --diff
 ```
 

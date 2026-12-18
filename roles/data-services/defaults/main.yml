@@ -2,7 +2,8 @@
 data_services_state: present
 
 # Network
-data_services_tailscale_ip: "100.95.232.41"
+# The host's tailnet address; from the inventory (olympus-sdk#1392), required.
+data_services_tailscale_ip: ""
 data_services_tailscale_cidr: "100.64.0.0/10"
 
 # Filesystem roots

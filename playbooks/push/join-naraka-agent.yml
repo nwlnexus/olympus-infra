@@ -5,8 +5,8 @@
 #   1. olympus cluster control-plane is healthy:
 #        kubectl get nodes  → 3 onodes with STATUS=Ready
 #   2. naraka-01 is reachable via SSH:
-#        ssh ansible@192.168.253.14 'hostname'
-#   3. k3s cluster token is in 1Password at op://Dev/compute-hub-k3s-token/password
+#        ssh ansible@<naraka-01 ansible_host> 'hostname'
+#   3. k3s cluster token is in 1Password (the reference is k3s_join_op_item in the inventory)
 #   4. QNAP NFS /mnt/qnap-etcd-snapshots is writable (etcd snapshot precaution)
 #   5. Flux is reconciling clusters/olympus cleanly on the olympus cluster
 #
@@ -20,7 +20,7 @@
 #   source .envrc
 #   ANSIBLE_CONFIG=infra/management-hub-push.cfg \
 #     ansible-playbook \
-#     -i ../olympus-infra/inventory/olympus.yml \
+#     -i ../olympus-infra/inventory/hermes.py \
 #     --limit k3s_agents \
 #     ../olympus-infra/playbooks/push/join-naraka-agent.yml
 #
@@ -129,7 +129,8 @@
       vars:
         k3s_state: present
         k3s_agent: true
-        k3s_server_url: "https://192.168.253.2:6443"
+        # The control-plane VIP, as the compute_hub servers have it in the inventory.
+        k3s_server_url: "https://{{ hostvars['onode-030c31'].k3s_vip }}:6443"
 
   post_tasks:
     - name: Wait for naraka-01 to appear in olympus cluster

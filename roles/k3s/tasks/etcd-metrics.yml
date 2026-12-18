@@ -38,7 +38,7 @@
     fail_msg: >-
       The node address list for the etcd metrics port is empty or misses
       {{ inventory_hostname }} (k3s_node_ip='{{ k3s_node_ip | default('') }}').
-      Run with inventory/olympus.yml, which has every k3s group.
+      Run with the full inventory (inventory/hermes.py), which has every k3s group.
     quiet: true
 
 - name: Deploy the etcd metrics port restriction (nftables)

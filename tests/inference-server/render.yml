@@ -1,6 +1,6 @@
 ---
-# Renders the inference-server (Ubuntu, systemd) templates with the real
-# inventory/group_vars/inference_server.yml and asserts the properties the A9 depends on:
+# Renders the inference-server (Ubuntu, systemd) templates with the fixture
+# tests/fixtures/inventory/group_vars/inference_server.yml (the live inventory is in Hermes) and asserts the properties the A9 depends on:
 # pins, one unit per instance, sandbox that keeps GPU access, connection caps, watchdog,
 # kernel parameters, and that the shipped inventory keeps the host out of every play. Runs on
 # the controller; no host needed. shellcheck lints the rendered scripts when on PATH (it is on
@@ -12,7 +12,7 @@
   gather_facts: false
   vars_files:
     - ../../roles/inference-server/defaults/main.yml
-    - ../../inventory/group_vars/inference_server.yml
+    - ../fixtures/inventory/group_vars/inference_server.yml
   vars:
     _role: ../../roles/inference-server
     _out: "{{ lookup('ansible.builtin.env', 'TMPDIR', default='/tmp') }}/inference-server-render"
@@ -40,8 +40,8 @@
     # ── The shipped inventory: a9-mega, present, bound to its tailnet address ──
     - name: Shipped inventory names a9-mega, state is present and the tailnet IP is a 100.64.0.0/10 address
       vars:
-        _shipped: "{{ lookup('ansible.builtin.file', '../../inventory/group_vars/inference_server.yml') | from_yaml }}"
-        _push: "{{ lookup('ansible.builtin.file', '../../inventory/olympus.yml') | from_yaml }}"
+        _shipped: "{{ lookup('ansible.builtin.file', '../fixtures/inventory/group_vars/inference_server.yml') | from_yaml }}"
+        _push: "{{ lookup('ansible.builtin.file', '../fixtures/inventory/olympus.yml') | from_yaml }}"
       ansible.builtin.assert:
         that:
           - _shipped.inference_server_state == 'present'
@@ -55,8 +55,11 @@
           - _shipped.atlas_state == 'present'
           - _shipped.baseline_unattended_auto_reboot == false
           - "'onepassword' in _shipped.tailscale_oauth_client_id"
-          - "'onepassword' in _shipped.tailscale_oauth_client_secret"
-          - "_push.all.children.inference_server.hosts == {'a9-mega': {'ansible_host': '192.168.253.15'}}"
+          # the secret is a role-default lookup driven by these two (olympus-sdk#1392)
+          - "'tailscale_oauth_client_secret' not in _shipped"
+          - _shipped.tailscale_oauth_op_item | length > 0
+          - _shipped.tailscale_oauth_op_vault | length > 0
+          - "_push.all.children.inference_server.hosts == {'a9-mega': {'ansible_host': '192.0.2.15'}}"
           - (lookup('ansible.builtin.file', _role ~ '/defaults/main.yml') | from_yaml).inference_server_connection_limit_enabled == false
           - (lookup('ansible.builtin.file', _role ~ '/defaults/main.yml') | from_yaml).inference_server_state == 'absent'
 
@@ -102,7 +105,7 @@
     # retired in olympus-sdk#701) must stay identical, so the fallback behaves like the primary.
     - name: Shared model pins and instance args match the data-hub profile (one shared shape)
       vars:
-        _dh: "{{ lookup('ansible.builtin.file', '../../inventory/group_vars/data_hub.yml') | from_yaml }}"
+        _dh: "{{ lookup('ansible.builtin.file', '../fixtures/inventory/group_vars/data_hub.yml') | from_yaml }}"
         _dh_inst: "{{ dict(_dh.llama_server_instances | map(attribute='name') | zip(_dh.llama_server_instances)) }}"
         _dh_models: "{{ dict(_dh.llama_server_models | map(attribute='file') | zip(_dh.llama_server_models)) }}"
         _a9_models: "{{ dict(inference_server_models | map(attribute='file') | zip(inference_server_models)) }}"

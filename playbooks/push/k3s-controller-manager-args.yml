@@ -18,8 +18,8 @@
 #      k3s.service invocation); scripts/k3s-health-gate.sh passes before the next server.
 # Rollback: rerun with -e '{"k3s_controller_manager_args": []}' --limit <server> (removes the
 # drop-in), restart k3s there, run the health gate.
-# Needs no secrets. Run from olympus-infra with inventory/olympus.yml:
-#   ansible-playbook -i inventory/olympus.yml playbooks/push/k3s-controller-manager-args.yml \
+# Needs no secrets. Run from olympus-infra (inventory from Hermes):
+#   ansible-playbook playbooks/push/k3s-controller-manager-args.yml \
 #     --limit <server> --check --diff
 
 - name: kube-controller-manager arguments drop-in on the k3s servers

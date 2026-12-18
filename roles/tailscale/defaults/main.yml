@@ -18,16 +18,23 @@ tailscale_advertise_exit_node: false
 tailscale_ephemeral: false
 
 # Subnets to advertise as routed subnets behind this host.
-# Only applied when non-empty. Example: ["192.168.1.0/24", "10.0.0.0/8"]
+# Only applied when non-empty. Example: ["198.51.100.0/24", "10.0.0.0/8"]
 tailscale_advertise_routes: []
 
 # Tailscale-managed services to enable on this node.
 # Only applied when non-empty. Supported values: ["ssh"]
 tailscale_services: []
 
-# OAuth client credentials (from 1Password item: ansible-tailscale-oauth)
+# OAuth client credentials. tailscale_oauth_client_id comes from the inventory. The secret is read on
+# the controller from the 1Password item tailscale_oauth_op_item (field client-secret) in vault
+# tailscale_oauth_op_vault; both come from the inventory (olympus-sdk#1392). The lookup runs only when
+# the item is set and the value is used: an empty item gives "" and never calls `op`.
 tailscale_oauth_client_id: ""
-tailscale_oauth_client_secret: ""
+tailscale_oauth_op_item: ""
+tailscale_oauth_op_vault: ""
+tailscale_oauth_client_secret: >-
+  {{ lookup('community.general.onepassword', tailscale_oauth_op_item, field='client-secret', vault=tailscale_oauth_op_vault)
+     if tailscale_oauth_op_item else '' }}
 # Tags required by tailnet ACL when creating auth keys via OAuth.
 # Must include at least one tag if tailnet policy enforces "tailnet-owned auth key must have tags set".
 tailscale_tags:

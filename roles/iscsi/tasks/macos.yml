@@ -1,6 +1,6 @@
 ---
 # macOS: no native iSCSI initiator. Uses NFSv4 mount from QNAP instead.
-# Requires NFS share to be exported to 192.168.253.0/27 on the NAS.
+# Requires the NFS share to be exported to the hosts' LAN subnet on the NAS.
 
 - name: Resolve NFS export path
   ansible.builtin.set_fact:

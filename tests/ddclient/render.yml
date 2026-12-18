@@ -21,7 +21,7 @@
       hostname: onode-000000
       os_family: Debian
       default_ipv4: {interface: enp1s0, address: 192.0.2.6}
-    _data_hub_vars: "{{ lookup('ansible.builtin.file', '../../inventory/group_vars/data_hub.yml') | from_yaml }}"
+    _data_hub_vars: "{{ lookup('ansible.builtin.file', '../fixtures/inventory/group_vars/data_hub.yml') | from_yaml }}"
     _main_tasks: "{{ lookup('ansible.builtin.file', _role ~ '/tasks/main.yml') }}"
   tasks:
     - name: Render for data-hub (macOS) and an onode (Linux)

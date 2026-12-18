@@ -13,9 +13,9 @@ Compute-hub is a 3-node k3s HA cluster. All three nodes run ansible-pull via a s
 
 | Node | LAN IP | Tailscale IP | open-iscsi | multipathd | Initiator IQN | atlas |
 |------|--------|-------------|-----------|-----------|--------------|-------|
-| onode-030c31 | 192.168.253.7 | 100.97.218.87 | 2.1.9 ✓ | active ✓ | Ubuntu default (wrong) | not installed |
-| onode-0312ce | 192.168.253.8 | 100.126.57.18 | 2.1.9 ✓ | active ✓ | Ubuntu default (wrong) | not installed |
-| onode-0314ac | **192.168.253.9** (not .20) | 100.81.35.111 | unknown | unknown | unknown | not installed |
+| onode-030c31 | <LAN IP> | <tailnet IP> | 2.1.9 ✓ | active ✓ | Ubuntu default (wrong) | not installed |
+| onode-0312ce | <LAN IP> | <tailnet IP> | 2.1.9 ✓ | active ✓ | Ubuntu default (wrong) | not installed |
+| onode-0314ac | **<LAN IP>** (not .20) | <tailnet IP> | unknown | unknown | unknown | not installed |
 
 **Critical:** onode-030c31 and onode-0312ce have the **identical** default IQN (`iqn.2004-10.com.ubuntu:01:dfbae5d5031`). The `csi_node` mode fixes this with per-hostname IQNs.
 
@@ -111,11 +111,11 @@ Changes: added `export HOME=`, changed OP token path.
 
 ### Change to `inventory/host_vars/onode-0314ac.yml`
 
-The LAN IP comment is wrong. The actual IP (confirmed via Tailscale SSH) is `192.168.253.9`.
+The LAN IP comment is wrong. The actual IP (confirmed via Tailscale SSH) is `<LAN IP>`.
 
 ```diff
--# LAN IP: 192.168.253.20
-+# LAN IP: 192.168.253.9
+-# LAN IP: <LAN IP>
++# LAN IP: <LAN IP>
 ```
 
 The `ansible_host: 127.0.0.1` (for local ansible-pull) is unchanged. This is documentation only.
@@ -168,5 +168,5 @@ ssh ansible@<node_ip> 'sudo -u ansible /opt/ansible-pull/ansible-pull-run 2>&1 |
 - `inject_facts_as_vars = False` — use `ansible_facts['hostname']` throughout
 - `csi_node` mode sets initiator name to `iqn.2004-04.net.olympus:{{ ansible_facts['hostname'] }}`; for compute nodes the inventory hostname and OS hostname match, so no alias confusion
 - Atlas registration: all 3 nodes are new (no existing registration); the bootstrap key flow runs on each
-- onode-0314ac: only reachable via Tailscale (100.81.35.111) for ad-hoc testing; LAN SSH not routable from control machine
+- onode-0314ac: only reachable via Tailscale (<tailnet IP>) for ad-hoc testing; LAN SSH not routable from control machine
 - Do not modify olympus-gitops (separate agent); no CSI manifests in scope

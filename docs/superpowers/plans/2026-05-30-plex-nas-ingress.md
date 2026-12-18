@@ -65,7 +65,7 @@ nas_media_mount_state: present
 nas_media_mount_point: /mnt/media
 nas_media_mount_share: /MEDIA
 nas_media_op_token_file: /etc/olympus/op-service-account-token
-nas_media_op_nas_host_ref: "op://Dev/nas-media-share/host"
+nas_media_op_nas_host_ref: "<1Password ref>"
 ```
 
 - [ ] **Step 2: Create the mount unit template**
@@ -445,7 +445,7 @@ git commit -m "feat(styx): add nas-media-mount and plex roles to pull playbook"
 ```bash
 git push origin main
 
-ssh nwilliams-lucas@100.72.84.56 \
+ssh <owner>@<tailnet IP> \
   'sudo su - ansible -c "/usr/bin/ansible-pull \
     -U https://github.com/nwlnexus/olympus-infra.git \
     -i inventory/styx.yml \
@@ -461,7 +461,7 @@ Expected: play recap with `failed=0`. Look for:
 - [ ] **Step 5: Verify NFS mount**
 
 ```bash
-ssh nwilliams-lucas@100.72.84.56 \
+ssh <owner>@<tailnet IP> \
   'sudo systemctl status mnt-media.automount mnt-media.mount; ls /mnt/media | head -5'
 ```
 
@@ -470,7 +470,7 @@ Expected: automount unit active, `/mnt/media` showing NAS contents.
 - [ ] **Step 6: Verify Plex is listening**
 
 ```bash
-ssh nwilliams-lucas@100.72.84.56 'sudo ss -tlnp | grep 32400'
+ssh <owner>@<tailnet IP> 'sudo ss -tlnp | grep 32400'
 ```
 
 Expected: `LISTEN 0 ... 0.0.0.0:32400`
@@ -480,7 +480,7 @@ Expected: `LISTEN 0 ... 0.0.0.0:32400`
 Open an SSH tunnel on your Mac:
 
 ```bash
-ssh -L 32400:localhost:32400 nwilliams-lucas@100.72.84.56
+ssh -L 32400:localhost:32400 <owner>@<tailnet IP>
 ```
 
 Navigate to `http://localhost:32400/web` in a browser. Complete the setup wizard:
@@ -625,8 +625,8 @@ Endpoint paths are versioned as `/v1/...`. Self-signed cert — disable cert val
 ---
 unifi_dns_state: present
 unifi_dns_op_token_file: /etc/olympus/op-service-account-token
-unifi_dns_op_credential_ref: "op://Dev/unifi-api/credential"
-unifi_dns_op_host_ref: "op://Dev/unifi-api/host"
+unifi_dns_op_credential_ref: "<1Password ref>"
+unifi_dns_op_host_ref: "<1Password ref>"
 unifi_dns_site_name: default
 unifi_dns_policies: []
 # Each policy entry: { domain, type (default A_RECORD), ttlSeconds (default 300) }
@@ -857,7 +857,7 @@ git add playbooks/pull/management-hub.yml inventory/group_vars/management-hub.ym
 git commit -m "feat(management-hub): add unifi-dns and ddclient roles to pull playbook"
 git push origin main
 
-ssh nwilliams-lucas@100.65.140.75 \
+ssh <owner>@<tailnet IP> \
   'sudo su - ansible -c "/usr/bin/ansible-pull \
     -U https://github.com/nwlnexus/olympus-infra.git \
     -i inventory/management-hub.yml \
@@ -871,11 +871,11 @@ Expected: `failed=0`. Look for:
 - [ ] **Step 4: Verify Unifi DNS policy**
 
 ```bash
-ssh nwilliams-lucas@100.65.140.75 \
+ssh <owner>@<tailnet IP> \
   'sudo -u ansible bash -c "
     TOKEN=\$(cat /etc/olympus/op-service-account-token)
-    HOST=\$(OP_SERVICE_ACCOUNT_TOKEN=\$TOKEN op read op://Dev/unifi-api/host)
-    KEY=\$(OP_SERVICE_ACCOUNT_TOKEN=\$TOKEN op read op://Dev/unifi-api/credential)
+    HOST=\$(OP_SERVICE_ACCOUNT_TOKEN=\$TOKEN op read <1Password ref>)
+    KEY=\$(OP_SERVICE_ACCOUNT_TOKEN=\$TOKEN op read <1Password ref>)
     SITE=\$(curl -sk -H \"X-API-KEY: \$KEY\" https://\$HOST/proxy/network/v2/api/v1/sites | python3 -c \"import sys,json; d=json.load(sys.stdin)['data']; print([s for s in d if s['name']=='default'][0]['id'])\")
     curl -sk -H \"X-API-KEY: \$KEY\" https://\$HOST/proxy/network/v2/api/v1/sites/\$SITE/dns/policies | python3 -m json.tool
   "' 2>&1 | grep -A5 "media.nwlnexus"
@@ -936,7 +936,7 @@ metadata:
   namespace: media
 subsets:
   - addresses:
-      - ip: 100.72.84.56   # styx Tailscale IP — direct LAN peer connection
+      - ip: <tailnet IP>   # styx Tailscale IP — direct LAN peer connection
     ports:
       - name: plex
         port: 32400
@@ -1028,14 +1028,14 @@ git push origin main
 - [ ] **Step 8: Watch Flux reconcile**
 
 ```bash
-ssh nwilliams-lucas@100.65.140.75 \
+ssh <owner>@<tailnet IP> \
   'sudo kubectl get kustomization -A -w'
 ```
 
 Wait for the `apps` Kustomization to reconcile to `Ready`. Then check:
 
 ```bash
-ssh nwilliams-lucas@100.65.140.75 \
+ssh <owner>@<tailnet IP> \
   'sudo kubectl get ingressroute,certificate,service,endpoints -n media'
 ```
 
@@ -1053,7 +1053,7 @@ From a device on your local network (not styx or management-hub):
 dig media.nwlnexus.io
 ```
 
-Expected: resolves to management-hub's LAN IP (e.g. `192.168.253.14`). If it resolves to the public IP, the Unifi DNS policy hasn't propagated yet — check the Unifi UI under Settings → DNS Policies.
+Expected: resolves to management-hub's LAN IP (e.g. `<LAN IP>`). If it resolves to the public IP, the Unifi DNS policy hasn't propagated yet — check the Unifi UI under Settings → DNS Policies.
 
 - [ ] **Step 2: Verify external DNS (Cloudflare)**
 
@@ -1072,7 +1072,7 @@ Navigate to `https://media.nwlnexus.io` in a browser. Expected: Plex web UI load
 Play a media item from the Plex UI. Monitor for smooth playback — if transcoding is required, confirm `/tmp/plexmedia` is being used:
 
 ```bash
-ssh nwilliams-lucas@100.72.84.56 'ls /tmp/plexmedia'
+ssh <owner>@<tailnet IP> 'ls /tmp/plexmedia'
 ```
 
 Expected: Plex session temp files present during playback.
@@ -1080,7 +1080,7 @@ Expected: Plex session temp files present during playback.
 - [ ] **Step 5: Verify idempotency — re-run management-hub pull**
 
 ```bash
-ssh nwilliams-lucas@100.65.140.75 \
+ssh <owner>@<tailnet IP> \
   'sudo su - ansible -c "/usr/bin/ansible-pull \
     -U https://github.com/nwlnexus/olympus-infra.git \
     -i inventory/management-hub.yml \

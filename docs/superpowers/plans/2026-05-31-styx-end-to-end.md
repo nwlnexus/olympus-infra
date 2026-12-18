@@ -73,7 +73,7 @@ ANSIBLE_CONFIG=infra/styx-push.cfg \
 - [ ] **Step 1: Verify current state on styx**
 
 ```bash
-ssh ansible@100.72.84.56 'stat /tmp/plextmp 2>&1'
+ssh ansible@<tailnet IP> 'stat /tmp/plextmp 2>&1'
 # Expected: stat: cannot statx '/tmp/plextmp': No such file or directory
 ```
 
@@ -148,10 +148,10 @@ ANSIBLE_CONFIG=infra/styx-push.cfg \
 - [ ] **Step 8: Verify**
 
 ```bash
-ssh ansible@100.72.84.56 'stat /tmp/plextmp && ls -la /tmp/plextmp'
+ssh ansible@<tailnet IP> 'stat /tmp/plextmp && ls -la /tmp/plextmp'
 # Expected: directory, owned plex:plex, mode 0755
 
-ssh ansible@100.72.84.56 'cat /etc/tmpfiles.d/plexmedia.conf'
+ssh ansible@<tailnet IP> 'cat /etc/tmpfiles.d/plexmedia.conf'
 # Expected: two d lines, one for /tmp/plexmedia and one for /tmp/plextmp
 ```
 
@@ -246,7 +246,7 @@ Insert the following block at the TOP of `roles/iscsi/tasks/linux_host_mount.yml
 
 - name: Fetch iSCSI storage address from 1Password
   ansible.builtin.command:
-    cmd: op read "op://Dev/{{ iscsi_op_item }}/storageAddress"
+    cmd: op read "<1Password ref> iscsi_op_item }}/storageAddress"
   environment:
     OP_SERVICE_ACCOUNT_TOKEN: "{{ _iscsi_op_token.content | b64decode | trim }}"
   register: _iscsi_op_portal
@@ -255,7 +255,7 @@ Insert the following block at the TOP of `roles/iscsi/tasks/linux_host_mount.yml
 
 - name: Fetch iSCSI target IQN from 1Password
   ansible.builtin.command:
-    cmd: op read "op://Dev/{{ iscsi_op_item }}/iqn"
+    cmd: op read "<1Password ref> iscsi_op_item }}/iqn"
   environment:
     OP_SERVICE_ACCOUNT_TOKEN: "{{ _iscsi_op_token.content | b64decode | trim }}"
   register: _iscsi_op_iqn
@@ -264,7 +264,7 @@ Insert the following block at the TOP of `roles/iscsi/tasks/linux_host_mount.yml
 
 - name: Fetch iSCSI CHAP username from 1Password
   ansible.builtin.command:
-    cmd: op read "op://Dev/{{ iscsi_op_item }}/chapInitiatorUsername"
+    cmd: op read "<1Password ref> iscsi_op_item }}/chapInitiatorUsername"
   environment:
     OP_SERVICE_ACCOUNT_TOKEN: "{{ _iscsi_op_token.content | b64decode | trim }}"
   register: _iscsi_op_chap_user
@@ -273,7 +273,7 @@ Insert the following block at the TOP of `roles/iscsi/tasks/linux_host_mount.yml
 
 - name: Fetch iSCSI CHAP password from 1Password
   ansible.builtin.command:
-    cmd: op read "op://Dev/{{ iscsi_op_item }}/chapInitiatorPassword"
+    cmd: op read "<1Password ref> iscsi_op_item }}/chapInitiatorPassword"
   environment:
     OP_SERVICE_ACCOUNT_TOKEN: "{{ _iscsi_op_token.content | b64decode | trim }}"
   register: _iscsi_op_chap_password
@@ -506,7 +506,7 @@ git commit -m "feat(nfs-mounts): add generic per-host NFS mount role"
 atlas_state: present
 atlas_server: https://api.nwlnexus.net
 atlas_install_url: https://assets.nwlnexus.net/install/atlas
-atlas_op_bootstrap_key_ref: "op://Dev/hermes-secrets/bootstrap-key"
+atlas_op_bootstrap_key_ref: "<1Password ref>"
 atlas_op_token_file: /etc/olympus/op-service-account-token
 atlas_user: atlas
 atlas_home: /var/lib/atlas
@@ -803,7 +803,7 @@ iscsi_filesystem: ext4
 # nas-media-mount role removed; media share declared here
 nfs_mounts:
   - path: /mnt/media
-    op_host_ref: "op://Dev/nas-media-share/host"
+    op_host_ref: "<1Password ref>"
     export: /MEDIA
     opts: "nfsvers=4,hard,_netdev,rsize=1048576,wsize=1048576,timeo=600,retrans=2"
     state: present
@@ -888,34 +888,34 @@ ANSIBLE_CONFIG=infra/styx-push.cfg \
 
 ```bash
 # iSCSI
-ssh ansible@100.72.84.56 'cat /etc/iscsi/initiatorname.iscsi'
+ssh ansible@<tailnet IP> 'cat /etc/iscsi/initiatorname.iscsi'
 # Expected: InitiatorName=iqn.2004-04.net.olympus:styx
 
-ssh ansible@100.72.84.56 'mountpoint /mnt/styx-data && df -h /mnt/styx-data'
+ssh ansible@<tailnet IP> 'mountpoint /mnt/styx-data && df -h /mnt/styx-data'
 # Expected: /mnt/styx-data is a mountpoint, shows QNAP LUN
 
 # NFS (media)
-ssh ansible@100.72.84.56 'systemctl status mnt-media.automount'
+ssh ansible@<tailnet IP> 'systemctl status mnt-media.automount'
 # Expected: active (running)
 
-ssh ansible@100.72.84.56 'ls /mnt/media | head -5'
+ssh ansible@<tailnet IP> 'ls /mnt/media | head -5'
 # Expected: directory contents from QNAP /MEDIA share
 
 # Plex
-ssh ansible@100.72.84.56 'stat /tmp/plextmp && stat /tmp/plexmedia'
+ssh ansible@<tailnet IP> 'stat /tmp/plextmp && stat /tmp/plexmedia'
 # Expected: both directories, owner plex
 
-ssh ansible@100.72.84.56 'systemctl is-active plexmediaserver'
+ssh ansible@<tailnet IP> 'systemctl is-active plexmediaserver'
 # Expected: active
 
 # Atlas
-ssh ansible@100.72.84.56 'systemctl is-active atlas'
+ssh ansible@<tailnet IP> 'systemctl is-active atlas'
 # Expected: active
 
-ssh ansible@100.72.84.56 'sudo -u atlas HOME=/var/lib/atlas atlas status'
+ssh ansible@<tailnet IP> 'sudo -u atlas HOME=/var/lib/atlas atlas status'
 # Expected: Status: REGISTERED with server and machine_id printed
 
-ssh ansible@100.72.84.56 'cat /var/lib/atlas/.config/atlas/install-method'
+ssh ansible@<tailnet IP> 'cat /var/lib/atlas/.config/atlas/install-method'
 # Expected: shell
 ```
 
@@ -950,7 +950,7 @@ git push origin main
 - [ ] **Step 2: Trigger ansible-pull on styx to confirm full autonomous cycle**
 
 ```bash
-ssh ansible@100.72.84.56 \
+ssh ansible@<tailnet IP> \
   'sudo -u ansible /usr/bin/ansible-pull \
     -U https://github.com/nwlnexus/olympus-infra.git \
     -i inventory/styx.yml \
@@ -965,7 +965,7 @@ When the other agent's work in olympus-sdk is complete, remove `hermes_token_op_
 
 `olympus-sdk/infra/inventories/host_vars/styx/vars.yml` — remove this line:
 ```yaml
-hermes_token_op_item: "op://Dev/styx-hermes-token/credential"
+hermes_token_op_item: "<1Password ref>"
 ```
 
 Commit in that repo:
@@ -981,27 +981,27 @@ git commit -m "chore(styx): remove hermes_token_op_item testing shim"
 - [ ] **Step 1: Reboot styx**
 
 ```bash
-ssh ansible@100.72.84.56 'sudo reboot'
+ssh ansible@<tailnet IP> 'sudo reboot'
 # Wait ~60 seconds for styx to come back
 ```
 
 - [ ] **Step 2: Verify all mounts and services survived reboot**
 
 ```bash
-ssh ansible@100.72.84.56 'mountpoint /mnt/styx-data && echo iSCSI OK'
+ssh ansible@<tailnet IP> 'mountpoint /mnt/styx-data && echo iSCSI OK'
 # Expected: /mnt/styx-data is a mountpoint
 # (automount may need a trigger — ls /mnt/styx-data first)
 
-ssh ansible@100.72.84.56 'ls /mnt/media | head -3 && echo NFS OK'
+ssh ansible@<tailnet IP> 'ls /mnt/media | head -3 && echo NFS OK'
 # Expected: directory contents (automount fires on access)
 
-ssh ansible@100.72.84.56 'systemctl is-active plexmediaserver && echo Plex OK'
+ssh ansible@<tailnet IP> 'systemctl is-active plexmediaserver && echo Plex OK'
 # Expected: active
 
-ssh ansible@100.72.84.56 'systemctl is-active atlas && echo Atlas OK'
+ssh ansible@<tailnet IP> 'systemctl is-active atlas && echo Atlas OK'
 # Expected: active
 
-ssh ansible@100.72.84.56 'sudo -u atlas HOME=/var/lib/atlas atlas status'
+ssh ansible@<tailnet IP> 'sudo -u atlas HOME=/var/lib/atlas atlas status'
 # Expected: Status: REGISTERED (daemon reconnected to Hermes after reboot)
 ```
 

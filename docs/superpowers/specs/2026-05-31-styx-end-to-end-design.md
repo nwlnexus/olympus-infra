@@ -16,7 +16,7 @@ Install the Atlas daemon binary, register the machine with Hermes autonomously u
 atlas_state: present
 atlas_server: https://api.nwlnexus.net
 atlas_install_url: https://assets.nwlnexus.net/install/atlas
-atlas_op_bootstrap_key_ref: "op://Dev/hermes-secrets/bootstrap-key"
+atlas_op_bootstrap_key_ref: "<1Password ref>"
 atlas_op_token_file: /etc/olympus/op-service-account-token
 ```
 
@@ -118,7 +118,7 @@ iscsi_op_token_file: /etc/olympus/op-service-account-token
 
 **`linux_host_mount.yml` additions:** When `iscsi_op_item` is set, before running `iscsiadm`:
 1. Slurp `{{ iscsi_op_token_file }}`.
-2. Use `op read` to resolve four fields from `op://Dev/{{ iscsi_op_item }}/`:
+2. Use `op read` to resolve four fields from `<1Password ref> iscsi_op_item }}/`:
    - `storageAddress` → overrides `iscsi_portal`
    - `iqn` → overrides `iscsi_target_iqn`
    - `chapInitiatorUsername` → overrides `iscsi_chap_user`
@@ -203,8 +203,8 @@ nfs_mounts_op_token_file: /etc/olympus/op-service-account-token
 ```yaml
 nfs_mounts:
   - path: /mnt/media                         # local mount point
-    src: "192.168.251.2:/MEDIA"              # option A: static source
-    op_host_ref: "op://Dev/nas-media-share/host"  # option B: resolve host from OP
+    src: "<LAN IP>:/MEDIA"              # option A: static source
+    op_host_ref: "<1Password ref>"  # option B: resolve host from OP
     export: /MEDIA                           # used with op_host_ref to form src
     opts: "nfsvers=4,hard,_netdev,rsize=1048576,wsize=1048576,timeo=600,retrans=2"
     state: present                           # present | absent
@@ -266,7 +266,7 @@ WantedBy=multi-user.target
 ```yaml
 nfs_mounts:
   - path: /mnt/media
-    op_host_ref: "op://Dev/nas-media-share/host"
+    op_host_ref: "<1Password ref>"
     export: /MEDIA
     opts: "nfsvers=4,hard,_netdev,rsize=1048576,wsize=1048576,timeo=600,retrans=2"
     state: present

@@ -147,7 +147,7 @@ Nothing in the repo targets the box until step 3. Steps 1-2 are on the A9, 3-8 a
 2. **BIOS (precondition, before step 1).** Set the UMA frame buffer to the minimum (0.5 GB, per AMD) so the OS sees about 120+ GB
    (`free -g` at least 120); the TTM parameters provide the GPU memory.
 3. **Fill in the inventory** (one PR to this repo; the host name and address are the only values to add):
-   - `inventory/olympus.yml`, group `inference_server`: add `a9-mega` with `ansible_host: 192.168.253.15` (LAN address, push runs).
+   - `inventory/olympus.yml`, group `inference_server`: add `a9-mega` with `ansible_host: <LAN IP>` (LAN address, push runs).
    - `inventory/group_vars/inference_server.yml`: set `inference_server_tailscale_ip` (marked `TODO`) and flip `inference_server_state` to `present`
      (a later PR, once the tailnet address is known; `tailscale_hostname` is already `a9-mega`). Merge only after `validate` is green.
 4. **Prepare: the prepare tag** (installs packages, downloads llama.cpp and ~52 GB of GGUF (27B 19.5, 35B-A3B 26.5, 9B 5.7, embedder 0.3 GB; the old 7B stays on disk, 4.7 GB), no unit touched). From olympus-infra,

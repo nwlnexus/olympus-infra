@@ -29,10 +29,10 @@ Local clients
   │ Managed via Unifi API from management-hub pull playbook
   │ Same Traefik path, no hairpin NAT
   │
-  ▼ styx:32400 via Tailscale IP 100.72.84.56
+  ▼ styx:32400 via Tailscale IP <tailnet IP>
   │ (Tailscale direct-connects on same LAN — physically stays on-network)
   │
-  ▼ /mnt/media  (NFS mount → QNAP 192.168.251.2:/MEDIA)
+  ▼ /mnt/media  (NFS mount → QNAP <LAN IP>:/MEDIA)
 ```
 
 **Port forward to add manually on Unifi:** 443 → management-hub LAN IP (may already exist).
@@ -46,7 +46,7 @@ Local clients
 Mounts the QNAP MEDIA share on styx via NFS using systemd units.
 
 **What it does:**
-- Fetches NAS host from `op://Dev/nas-media-share/host` using the established `op read` + service account token pattern (token at `/etc/olympus/op-service-account-token`)
+- Fetches NAS host from `<1Password ref>` using the established `op read` + service account token pattern (token at `/etc/olympus/op-service-account-token`)
 - Installs `nfs-common`
 - Drops two systemd units:
   - `/etc/systemd/system/mnt-media.mount` — mounts `{nas_host}:/MEDIA` → `/mnt/media`, options `nfsvers=4,hard,_netdev,rsize=1048576,wsize=1048576,timeo=600,retrans=2`
@@ -58,7 +58,7 @@ nas_media_mount_state: present
 nas_media_mount_point: /mnt/media
 nas_media_mount_share: /MEDIA
 nas_media_op_token_file: /etc/olympus/op-service-account-token
-nas_media_op_nas_host_ref: "op://Dev/nas-media-share/host"
+nas_media_op_nas_host_ref: "<1Password ref>"
 ```
 
 **styx host_vars additions:**
@@ -101,7 +101,7 @@ plex_state: present
 Idempotently manages a Unifi DNS Policy so local clients resolve `media.nwlnexus.io` to management-hub's LAN IP without leaving the network.
 
 **What it does:**
-1. Fetches Unifi API key (`op://Dev/unifi-api/credential`) and UDM host (`op://Dev/unifi-api/host`) from 1Password
+1. Fetches Unifi API key (`<1Password ref>`) and UDM host (`<1Password ref>`) from 1Password
 2. `GET /v1/sites` → extracts `siteId` where `name == "default"`
 3. `GET /v1/sites/{siteId}/dns/policies` → searches for `domain == "media.nwlnexus.io"`
 4. If not found → `POST /v1/sites/{siteId}/dns/policies` (create)
@@ -128,8 +128,8 @@ The `ipv4Address` is resolved at run time from `ansible_facts['default_ipv4']['a
 ```yaml
 unifi_dns_state: present
 unifi_dns_op_token_file: /etc/olympus/op-service-account-token
-unifi_dns_op_credential_ref: "op://Dev/unifi-api/credential"
-unifi_dns_op_host_ref: "op://Dev/unifi-api/host"
+unifi_dns_op_credential_ref: "<1Password ref>"
+unifi_dns_op_host_ref: "<1Password ref>"
 unifi_dns_site_name: default
 unifi_dns_policies: []
 # Each entry: { domain, type, ttlSeconds }
@@ -230,7 +230,7 @@ metadata:
   namespace: media
 subsets:
   - addresses:
-      - ip: 100.72.84.56    # styx Tailscale IP
+      - ip: <tailnet IP>    # styx Tailscale IP
     ports:
       - port: 32400
 ```
@@ -294,9 +294,9 @@ All items already exist and are populated:
 
 | Reference | Purpose |
 |---|---|
-| `op://Dev/nas-media-share/host` | QNAP NAS LAN IP/hostname |
-| `op://Dev/unifi-api/credential` | Unifi API key |
-| `op://Dev/unifi-api/host` | UDM SE LAN IP |
+| `<1Password ref>` | QNAP NAS LAN IP/hostname |
+| `<1Password ref>` | Unifi API key |
+| `<1Password ref>` | UDM SE LAN IP |
 
 ---
 

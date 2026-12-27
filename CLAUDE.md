@@ -16,8 +16,7 @@ There is no ansible-pull path any more (olympus-sdk#344).
 ansible-playbook playbooks/push/<playbook>.yml --check --diff
 ```
 
-Playbooks that need secrets live in the private olympus-sdk sibling repo (`../olympus-sdk/infra/`); load
-secrets there with `direnv allow` and run them from that repo. For addresses, item locations and other
+Playbooks that need secrets read them on the controller with the owner's own `op` sign-in. For addresses, item locations and other
 internal detail, see the private suite reference in olympus-sdk (docs/reference/suite-private-reference.md).
 
 ## Key Locations
@@ -26,7 +25,6 @@ internal detail, see the private suite reference in olympus-sdk (docs/reference/
 |---|---|
 | Roles | `roles/<name>/tasks/main.yml` |
 | Role defaults | `roles/<name>/defaults/main.yml` |
-| Group variables (secret-bearing push, private) | olympus-sdk `infra/inventories/group_vars/` |
 | Inventory (hosts, groups, vars) | Hermes, managed in IRIS (Groups, Variables); `inventory/hermes.py` reads it |
 | Push playbooks | `playbooks/push/` |
 

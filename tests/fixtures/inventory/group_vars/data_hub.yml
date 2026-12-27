@@ -16,35 +16,6 @@
 # ── Tailnet ───────────────────────────────────────────────────────────────────
 data_hub_tailscale_ip: "100.64.0.41"
 
-# ── Ollama (retired 2026-10-27, nwlnexus/olympus-sdk#588) ─────────────────────
-# Ollama 0.30.11's MLX engine stopped completing generations for qwen3.6:27b-mlx
-# (2026-10-26 23:14 UTC). Hard cutover to llama-server, no soak: the daemon, the
-# Homebrew package and the models are removed. Rollback vars (reinstall + re-pull):
-# olympus-sdk infra/rollback/data-hub-serving-ollama.yml. The ollama_* settings below
-# are what a rollback serves with; a follow-up PR removes them with the ollama role.
-ollama_state: absent
-ollama_remove_package: true
-ollama_purge_models: true
-# Install-but-never-upgrade: an Ollama upgrade is a deliberate, separate step
-# (set to `latest` for one push run), not a side effect of merging or of a pull run.
-ollama_pkg_state: present
-ollama_run_user: nwilliams-lucas
-ollama_bind_host: "{{ data_hub_tailscale_ip }}"
-ollama_service_port: 11434
-ollama_keep_alive: "24h"
-ollama_max_loaded_models: 2
-ollama_num_parallel: 1
-ollama_context_length: 32768
-ollama_flash_attention: true
-ollama_models:
-  - nomic-embed-text     # memory-embed alias (768-dim)
-  - qwen2.5:7b-instruct  # coder-light alias; fast, non-thinking
-ollama_models_remove:
-  - llama3.2:3b          # retired: only OpenMemory categorization used it
-ollama_generate_warmup_models: []
-ollama_embed_warmup_models:
-  - nomic-embed-text
-
 # ── llama-server ──────────────────────────────────────────────────────────────
 # One llama.cpp llama-server per model, each its own LaunchDaemon, all resident (no
 # swapper). Plan: olympus-sdk docs/plans/2026-10-27-data-hub-llama-server-cutover.md.
@@ -108,16 +79,6 @@ llama_server_instances:
       - --no-webui
       - [--timeout, 120]
 
-# ── LiteLLM ───────────────────────────────────────────────────────────────────
-# RETIRED (olympus-sdk#569, HW11): routing moved to the cluster LiteLLM (olympus-gitops
-# clusters/olympus/inference), which uses this host's llama-servers as the fallback behind the A9.
-# `absent` boots out the LaunchDaemon com.litellm.proxy, uninstalls the pipx package and removes the
-# plist, /usr/local/bin/litellm-serve and /opt/litellm. No rollback to it: the 27B it routed
-# memory-extract and coder-heavy to is gone too (olympus-sdk#701), so no other litellm_* settings are
-# kept; litellm_run_user records the account it ran as (the pipx uninstall runs as the push user).
-litellm_state: absent
-litellm_run_user: nwilliams-lucas
-
 # ── iSCSI / NFS ───────────────────────────────────────────────────────────────
 # No NAS mount on this host. The iscsi role defaults to `present`, which on macOS
 # installs an NFS-mount LaunchDaemon; with no portal set it would mount ":/data".
@@ -131,9 +92,6 @@ tailscale_hostname: data-hub
 # Not a k3s node (the k3s agent is the data-hub-vm guest). Keeps the cluster-scoped
 # roles (eso-bootstrap: `k3s_primary | default(true)`) off this host.
 k3s_primary: false
-
-# Cloudflared binary present (tunnel deleted — binary kept for potential future use)
-cloudflared_state: present
 
 # ── Data Services ─────────────────────────────────────────────────────────────
 data_services_state: present

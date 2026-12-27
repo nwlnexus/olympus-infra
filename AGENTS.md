@@ -5,7 +5,7 @@ Hosts are managed by atlas converge plus the push playbooks in `playbooks/push/`
 ansible-pull path (pull playbooks, pull inventories, the `ansible-pull` role) was retired
 in olympus-sdk#344. This repo stays public, so it holds no secrets.
 
-Push playbooks that need secrets live in the private `olympus-sdk` sibling repo.
+Playbooks that need secrets read them on the controller with the owner's own `op` sign-in.
 
 ## Repository Structure
 
@@ -17,30 +17,23 @@ olympus-infra/
 │   ├── bootstrap-user        # Create ansible user, SSH keys, sudo
 │   ├── tailscale             # Install + configure Tailscale
 │   ├── k3s                   # Install k3s (single-node or HA)
-│   ├── traefik               # Traefik ingress (Helm, for standalone hosts)
-│   ├── cloudflared           # Cloudflare Tunnel daemon
 │   ├── cloudflared-k8s       # cloudflared as k8s Deployment (via Helm)
 │   ├── cloudflare-access     # API-only: Access apps/policies/service tokens, tunnel rules + DNS for memory.nwlnexus.io (olympus-sdk#736) and k8s-mcp.nwlnexus.io (#916), cluster-mcp + os.nwlnexus.io (Worker origins, olympus-os W2), llm.nwlnexus.io (LiteLLM, service token only, olympus-os W3), host-mcp (Worker origin, olympus-os W11), app.nwlnexus.io (IRIS, Worker origin, Heimdall only, olympus-os W12); MCP servers memory + k8s, portals owner + hosts (#923, #929)
 │   ├── flux                  # Flux CD bootstrap
 │   ├── eso-bootstrap         # ExternalSecret for cluster secrets
-│   ├── external-dns          # external-dns Helm deployment
-│   ├── cert-manager          # cert-manager Helm deployment
 │   ├── data-services         # data-hub retired-service cleanup, wired networking; Postgres (retired on data-hub)
 │   ├── iscsi                 # iSCSI prerequisites for QNAP-backed storage
-│   ├── ollama                # Ollama (retired on data-hub 2026-10-27; kept for rollback)
 │   ├── llama-server          # llama.cpp llama-server, one LaunchDaemon per model + watchdog (macOS)
 │   ├── inference-server      # llama.cpp llama-server on Ubuntu (systemd, Vulkan/ROCm) for the GEEKOM A9: units, watchdog timer, TTM kernel params
 │   ├── qnap-csi-bootstrap    # QNAP CSI/Trident bootstrap on the k3s primary
-│   ├── homebrew              # Homebrew (macOS)
 │   ├── ddclient              # Dynamic DNS client
-│   ├── common                # Common OS setup (packages, sysctl, etc.)
 │   └── node-prereqs          # k3s node prerequisites
 ├── playbooks/
 │   ├── data-services.yml     # Push playbook for data-hub: data-services + llama-server
 │   └── push/                 # Push playbooks (bootstrap-host, join-k3s-*, k3s ops, Cloudflare)
 └── inventory/
     ├── hermes.py             # Dynamic inventory: hosts, groups and variables served by Hermes (olympus-sdk#1392)
-    └── README.md             # How to run it (HERMES_INVENTORY_TOKEN), cache, inventory-diff
+    └── README.md             # How to run it (HERMES_INVENTORY_TOKEN), cache
 ```
 
 ## Managed Hosts
@@ -101,16 +94,14 @@ Operational constraints:
   `olympus-sdk` repo passes `ds_pg_password` (only used to `initdb` a new data
   dir; unused while Postgres is `absent`). `ds_redis_password` and `ds_ch_password`
   are no longer used.
-- `roles/llama-server` owns the model servers and `roles/ollama` only removes Ollama
-  (see "data-hub serving profile" below).
+- `roles/llama-server` owns the model servers (see "data-hub serving profile" below).
 
 ### data-hub serving profile (llama-server)
 
 data-hub is the fallback inference node behind the A9: the cluster LiteLLM
 (olympus-gitops) routes to its llama-servers when the A9 is down. Its own LiteLLM
-(`litellm_state: absent`) and the 27B instance were retired (olympus-sdk#569,
-olympus-sdk#701). `roles/llama-server` owns it; `playbooks/data-services.yml` runs
-`ollama`, `llama-server`, `litellm` (the last only to keep it removed) as a
+and the 27B instance were retired (olympus-sdk#569, olympus-sdk#701).
+`roles/llama-server` owns it; `playbooks/data-services.yml` runs it as a
 second play after `data-services`. Vars live in the `data_hub` group's variables in Hermes
 (the host is in the `data_hub` group of the inventory; before 2026-10-20 the
 file was `data-hub.yml`, matched no group, and applied to nothing).
@@ -166,18 +157,8 @@ stayed green. The owner chose a hard cutover with no soak (olympus-sdk#588, plan
     return 768 values. Three failed checks or three stalled minutes, at most once per
     10-minute cooldown, mean `SIGKILL` and a launchd restart, logged as
     `RESTART <name> reason=...` (also to syslog via `logger`).
-- **LiteLLM** on data-hub is retired (`litellm_state: absent`: the `com.litellm.proxy`
-  LaunchDaemon, `/usr/local/bin/litellm-serve`, `/opt/litellm` and the pipx package are
-  removed). The cluster LiteLLM in olympus-gitops replaced it; there is no rollback to it,
-  since the 27B it routed `memory-extract` and `coder-heavy` to is gone too.
-- **Ollama** is retired: `ollama_state: absent` with `ollama_remove_package: true` and
-  `ollama_purge_models: true` boots out `homebrew.mxcl.ollama`, uninstalls the package and
-  deletes the service user's `.ollama/models`. Rollback is a push with olympus-sdk's
-  `infra/rollback/data-hub-serving-ollama.yml` (`ollama_state: present`,
-  `llama_server_state: absent`, `litellm_backend: ollama`, `litellm_extract_model:
-  qwen2.5:7b-instruct`): it reinstalls the pinned Ollama and re-pulls `nomic-embed-text`
-  and `qwen2.5:7b-instruct` (about 5 GB). A follow-up removes the Ollama role from the
-  playbooks once the cutover is verified. `roles/data-services` no longer installs Ollama.
+- **LiteLLM and Ollama** on data-hub are retired and removed, and their roles are deleted (olympus-sdk#1791).
+  The cluster LiteLLM in olympus-gitops replaced the first, llama-server the second.
 
 Residency budget (64 GiB unified memory; computed from the GGUF sizes):
 
@@ -248,18 +229,16 @@ application `iris`.
 
 ### Linux node QUIC tuning
 
-`roles/common` sets `net.core.rmem_max` and `net.core.wmem_max` to `7500000` on
-Linux hosts. These kernel parameters are global, so setting them on k3s nodes
+`net.core.rmem_max` and `net.core.wmem_max` are `7500000` on Linux nodes (in this
+repository: `baseline_sysctls` of `roles/baseline`). These kernel parameters are global, so setting them on k3s nodes
 also affects the cloudflared pods. The value matches quic-go's expected UDP
 buffer ceiling and prevents intermittent tunnel control-stream failures and edge
-502s caused by packet loss. `common` is not run on Darwin,
-so this tuning is not applied to data-hub.
+502s caused by packet loss. It is not applied to data-hub (macOS).
 
-`roles/common` also raises `fs.inotify.max_user_instances` to `8192` and
-`fs.inotify.max_user_watches` to `1048576`. On k3s nodes root alone holds one
-inotify instance per containerd-shim, so the Ubuntu default of 128 is exhausted
-and watcher-based pods (argo-events controller) crash-loop with "too many open
-files".
+If watcher-based pods crash-loop with "too many open files", raise
+`fs.inotify.max_user_instances` (`8192`) and `fs.inotify.max_user_watches`
+(`1048576`) the same way: root alone holds one inotify instance per
+containerd-shim, which can exhaust the Ubuntu default of 128.
 
 ### k3s versions
 
@@ -315,13 +294,9 @@ Variables in `group_vars/` and `host_vars/` follow `<role>_<setting>` patterns:
 ```yaml
 tailscale_authkey: "{{ vault_tailscale_authkey }}"
 k3s_version: "v1.29.0+k3s1"
-ollama_models:
-  - nomic-embed-text
-  - qwen3.6:27b-mlx
-  - qwen2.5:7b-instruct
 data_services_tailscale_ip: "<tailnet address>"
 flux_version: "v2.3.0"
-cloudflared_state: present   # present | absent
+ddclient_state: present   # present | absent
 ```
 
 State variables (`<role>_state: present|absent`) control whether a role installs or removes.
@@ -331,7 +306,7 @@ State variables (`<role>_state: present|absent`) control whether a role installs
 1. Create `roles/<name>/` with standard Ansible structure (`tasks/main.yml`, `defaults/main.yml`, etc.)
 2. Add role defaults with sensible values
 3. Document any required variables in `defaults/main.yml`
-4. Wire into the appropriate push playbook in `playbooks/push/` (or `olympus-sdk/infra/push-playbooks/` when it needs secrets)
+4. Wire into the appropriate push playbook in `playbooks/push/`
 5. Add group/host vars as needed in `inventory/`
 
 ## Testing

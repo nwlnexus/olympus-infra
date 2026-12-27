@@ -4,8 +4,8 @@
 # The olympus-sdk Makefile (`ansible-deps` target) installs these automatically
 # before any push-playbook run, so a fresh mise/ansible-core install self-provisions.
 collections:
-  # community.general.homebrew (+ homebrew_* modules) — used across the macOS
-  # homebrew, ollama, and other data-hub roles.
+  # community.general.homebrew (+ homebrew_* modules) — used by the macOS
+  # data-hub roles.
   # community.general.keep_keys (roles/cloudflare-access) needs 9.1.0.
   - name: community.general
     version: ">=9.1.0"

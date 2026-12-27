@@ -11,7 +11,7 @@ Environment:
     XDG_CACHE_HOME            cache root (default ~/.cache); the cache is
                               $XDG_CACHE_HOME/olympus-infra/inventory.json
     HERMES_INVENTORY_TIMEOUT  request timeout in seconds (default 10)
-    HERMES_INVENTORY_STRICT   set to 1 to never fall back to the cache (used by scripts/inventory-diff.sh)
+    HERMES_INVENTORY_STRICT   set to 1 to never fall back to the cache
 
 A successful fetch refreshes the last-good cache. When Hermes cannot be reached (network error, non-200
 answer, malformed document, missing token) the cached copy is used and a one-line warning goes to stderr.

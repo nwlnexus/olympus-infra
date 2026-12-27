@@ -18,7 +18,7 @@
 #     and none of it is defined below (so a missing host var cannot turn it on).
 #   - "compute_hub = the three original etcd members" is assumed elsewhere: the
 #     health gate, the canary (onode-0314ac), the olympus-gitops placements that use
-#     `olympus.io/role DoesNotExist`, `make label-onodes` (retired).
+#     `olympus.io/role DoesNotExist`.
 #   - Plays that must reach every server use the parent group k3s_servers
 #     (compute_hub + agent_services; playbooks/push/kube-vip.yml).
 #
@@ -120,7 +120,7 @@ baseline_k8s_node_network: true
 baseline_network_ignore_carrier_loss_networks:
   - 10-netplan-eno1
 baseline_node_hardening: true
-# Only what `common` would have set that the cluster actually runs (pre-flight
+# Only the kernel parameters that the cluster actually runs (pre-flight
 # 2026-10-27: onode-0312ce has rmem/wmem_max 7500000 and inotify instances 128; the
 # new hosts ship 4194304). QUIC (cloudflared) buffers; inotify left at the default
 # to match the existing servers.

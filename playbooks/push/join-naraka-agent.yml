@@ -16,13 +16,8 @@
 #   - 1Password Connect on naraka-01 will be unavailable during transition
 #     (onodes already run their own 1PW Connect — no secret gap)
 #
-# Run from olympus-sdk root (push mode):
-#   source .envrc
-#   ANSIBLE_CONFIG=infra/management-hub-push.cfg \
-#     ansible-playbook \
-#     -i ../olympus-infra/inventory/hermes.py \
-#     --limit k3s_agents \
-#     ../olympus-infra/playbooks/push/join-naraka-agent.yml
+# Run from this repository (ansible.cfg supplies the inventory and the roles path):
+#   ansible-playbook --limit k3s_agents playbooks/push/join-naraka-agent.yml
 #
 # Dry-run (no changes):
 #   ... --check --diff

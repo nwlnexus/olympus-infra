@@ -235,7 +235,7 @@
 
     # `launchctl bootout` is asynchronous: a bootstrap fired right after it races the
     # still-unloading service ("Bootstrap failed: 5: Input/output error"). Retry the pair
-    # until the bootstrap takes (the same pattern as roles/ollama).
+    # until the bootstrap takes.
     - name: Reload changed llama-server LaunchDaemons (bootout is async — retry bootstrap until it takes)
       ansible.builtin.shell: |
         launchctl bootout system/com.olympus.llama-server.{{ _instance.name }} 2>/dev/null || true

@@ -1,6 +1,0 @@
----
-- name: Restart LiteLLM
-  ansible.builtin.command: launchctl kickstart -k system/com.litellm.proxy
-  become: true
-  failed_when: false
-  changed_when: true

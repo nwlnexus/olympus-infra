@@ -1,9 +1,0 @@
-# Managed by Ansible — do not edit manually
-# TYPE  DATABASE  USER          ADDRESS             METHOD
-local   all       all                               trust
-# Loopback — trust so Ansible community.postgresql modules can connect without a password
-# (Homebrew creates a superuser matching the OS user, not "postgres")
-host    all       all           127.0.0.1/32        trust
-host    all       all           ::1/128             trust
-# Tailscale CGNAT range — remote access requires password
-host    all       all           100.64.0.0/10       md5

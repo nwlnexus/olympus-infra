@@ -10,9 +10,7 @@
    markers and content that tasks/node-ip.yml, tasks/etcd-metrics.yml, tasks/audit-log.yml and
    tasks/kubelet-args.yml (blockinfile) write, so those tasks
    are no-ops afterwards and k3s starts with the kubelet arguments the first time
-   (no restart after the join). tests/k3s-join-server checks that. Do not also run
-   playbooks/k3s-disable-traefik.yml on a node written by this template: it would
-   append a second `disable:` key. #}
+   (no restart after the join). tests/k3s-join-server checks that. #}
 server: "https://{{ k3s_vip }}:6443"
 token: "{{ _k3s_token }}"
 write-kubeconfig-mode: "0600"

@@ -3,23 +3,21 @@
 #
 #   play 1  data-services  retired-service cleanup, wired networking; Postgres (retired on data-hub,
 #                          olympus-sdk#701: data_services_postgres_state absent)
-#   play 2  serving        Ollama (retired), llama-server (fallback behind the A9), LiteLLM (retired)
+#   play 2  serving        llama-server (fallback behind the A9)
 #
 # Two plays because the plays need different privilege:
 #   - data-services does its own `become` per task and needs a root play for dscl/launchctl
-#   - ollama, llama-server and litellm install Homebrew/pipx packages as the login user
-#     (Homebrew refuses to run as root) and use `become` only on the tasks that need it
+#   - llama-server installs Homebrew packages as the login user
+#     (Homebrew refuses to run as root) and uses `become` only on the tasks that need it
 #
 # Secrets: ds_pg_password (initdb of a brand-new data dir only) is passed as an
 # extra var by the push wrapper; it is unused while data_services_postgres_state is
-# absent. LiteLLM is retired (litellm_state: absent); were it present, its keys would be read
-# on the controller with the owner's own `op` sign-in (data-hub holds no 1Password token).
+# absent.
 #
-# Usage (from olympus-sdk, which holds the push config):
+# Usage (from olympus-sdk):
 #   make data-services
-# or:
-#   ansible-playbook -i ../olympus-infra/inventory/hermes.py --limit data_services \
-#     ../olympus-infra/playbooks/data-services.yml [--check --diff] [--tags ollama,llama-server,litellm]
+# or, in this repository (its ansible.cfg names the inventory):
+#   ansible-playbook --limit data_services playbooks/data-services.yml [--check --diff] [--tags llama-server]
 #
 # `--tags llama_server_prepare` only installs/pins llama.cpp and downloads/verifies the
 # GGUF models (no LaunchDaemon is touched).
@@ -32,16 +30,12 @@
   roles:
     - data-services
 
-- name: Configure data-hub serving profile (llama-server; Ollama and LiteLLM retired)
+- name: Configure data-hub serving profile (llama-server)
   hosts: data-hub
   become: false
   gather_facts: true
   environment:
     PATH: "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
   roles:
-    - role: ollama
-      tags: [ollama]
     - role: llama-server
       tags: [llama-server]
-    - role: litellm
-      tags: [litellm]

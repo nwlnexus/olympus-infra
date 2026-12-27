@@ -1,9 +1,7 @@
 ---
-# Renders the data-hub serving-profile templates (llama-server wrappers/plists/watchdog and
-# the retired Ollama wrapper/plist that a rollback still uses) with the real
+# Renders the data-hub serving-profile templates (llama-server wrappers/plists/watchdog) with the real
 # tests/fixtures/inventory/group_vars/data_hub.yml (the live inventory is in Hermes) and asserts the properties the profile depends on.
-# data-hub's own LiteLLM is retired (the cluster LiteLLM replaced it) and is not rendered;
-# only its `absent` state is checked. Runs on the controller; no host needed. When
+# Runs on the controller; no host needed. When
 # shellcheck is on PATH (it is on GitHub-hosted runners) the rendered shell scripts are
 # linted too.
 #
@@ -14,7 +12,6 @@
   # Role defaults first, then the real group_vars (later files win), mirroring
   # Ansible precedence for a host in the data_hub group.
   vars_files:
-    - ../../roles/ollama/defaults/main.yml
     - ../../roles/llama-server/defaults/main.yml
     - ../fixtures/inventory/group_vars/data_hub.yml
   vars:
@@ -37,10 +34,6 @@
       ansible.builtin.assert:
         that:
           - llama_server_state == 'present'
-          - litellm_state == 'absent'
-          - ollama_state == 'absent'
-          - ollama_remove_package | bool
-          - ollama_purge_models | bool
           - _files | unique | length == _files | length
           - _used | difference(_files) | length == 0
           - _files | difference(_used) | length == 0
@@ -91,8 +84,6 @@
         - {src: ../../roles/llama-server/templates/llama-server-watchdog.j2, dest: llama-server-watchdog}
         - {src: ../../roles/llama-server/templates/llama-server-watchdog.plist.j2, dest: llama-server-watchdog.plist}
         - {src: ../../roles/llama-server/templates/newsyslog-llama-server.conf.j2, dest: newsyslog-llama-server.conf}
-        - {src: ../../roles/ollama/templates/ollama-serve.j2, dest: ollama-serve}
-        - {src: ../../roles/ollama/templates/ollama.plist.j2, dest: ollama.plist}
       loop_control:
         label: "{{ item.dest }}"
 
@@ -102,8 +93,7 @@
       loop: >-
         {{ (_names | map('regex_replace', '^', 'llama-server-serve-') | list)
            + (_names | map('regex_replace', '^(.*)$', 'llama-server-\1.plist') | list)
-           + ['llama-server-watchdog', 'llama-server-watchdog.plist', 'newsyslog-llama-server.conf',
-              'ollama-serve', 'ollama.plist'] }}
+           + ['llama-server-watchdog', 'llama-server-watchdog.plist', 'newsyslog-llama-server.conf'] }}
       register: _r
 
     - name: Index rendered content by file name
@@ -215,20 +205,6 @@
           - "'/var/log/llama-server-*.log' in _txt['newsyslog-llama-server.conf']"
           - "'/var/log/llama-server-*.err' in _txt['newsyslog-llama-server.conf']"
 
-    # ── Ollama (rollback path only) ────────────────────────────────────────────
-    - name: Ollama binds the tailnet IP only, with the serving-profile env (rollback)
-      ansible.builtin.assert:
-        that:
-          - "'OLLAMA_HOST=100.64.0.41:11434' in _txt['ollama-serve']"
-          - "'0.0.0.0' not in _txt['ollama-serve'].split('exec sudo')[1]"
-          - "'OLLAMA_KEEP_ALIVE=24h' in _txt['ollama-serve']"
-          - "'OLLAMA_NUM_PARALLEL=1' in _txt['ollama-serve']"
-          - "'OLLAMA_MAX_LOADED_MODELS=2' in _txt['ollama-serve']"
-          - "'OLLAMA_CONTEXT_LENGTH=32768' in _txt['ollama-serve']"
-          - "'OLLAMA_FLASH_ATTENTION=1' in _txt['ollama-serve']"
-          - "'ifconfig' in _txt['ollama-serve']"
-          - "'<key>KeepAlive</key>' in _txt['ollama.plist']"
-
     # ── shellcheck the rendered shell scripts ──────────────────────────────────
     - name: Look for shellcheck
       ansible.builtin.command: shellcheck --version
@@ -241,7 +217,7 @@
         argv: >-
           {{ ['shellcheck', '-s', 'bash', '-S', 'warning']
              + (_names | map('regex_replace', '^', _out ~ '/llama-server-serve-') | list)
-             + [_out ~ '/llama-server-watchdog', _out ~ '/ollama-serve'] }}
+             + [_out ~ '/llama-server-watchdog'] }}
       changed_when: false
       when: _shellcheck.rc == 0
 

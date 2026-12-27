@@ -1,7 +1,6 @@
 ---
 # Only PostgreSQL still runs under a dedicated service account. _redis, _clickhouse and
-# _ollama are no longer created (existing accounts are left alone); Ollama and LiteLLM
-# run as the login user.
+# _ollama are no longer created (existing accounts are left alone).
 - name: Create service system users
   vars:
     service_users:

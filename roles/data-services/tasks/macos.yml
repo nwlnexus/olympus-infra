@@ -15,8 +15,6 @@
   ansible.builtin.include_tasks: macos-dirs.yml
   when: data_services_postgres_state == 'present'
 
-# Ollama and LiteLLM are owned by roles/ollama and roles/litellm (see
-# playbooks/data-services.yml); this role no longer manages them.
 - name: Configure PostgreSQL
   ansible.builtin.include_tasks: macos-postgres.yml
   when: data_services_postgres_state == 'present'

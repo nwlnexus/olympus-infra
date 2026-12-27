@@ -189,7 +189,7 @@ LiteLLM runs in the cluster and treats the A9 as the primary backend (A9 -> data
 | `coder-medium` | `openai/qwen3.6-35b-a3b` (thinking off as above) | `qwen36-35b-a3b` | 8084 |
 | `coder-heavy` | `openai/qwen3.6-27b-coder` (thinking off as above) | `qwen36-27b-coder` | 8085 |
 
-The same shape as `litellm_llama_*_instance` on data-hub (`roles/litellm`), so HW11 adds the A9 `api_base` per alias in front of
+HW11 adds the A9 `api_base` per alias in front of
 data-hub's. Set LiteLLM's per-deployment parallelism to the instance's `-np` and keep its timeout (520 s) below llama-server's 900 s;
 a connection reset from the cap above is the "backend is full" signal to fail over on. The tailnet address and host name are filled
 in by the owner (step 3) and live in the private olympus-sdk / gitops configuration, not in this public repo.

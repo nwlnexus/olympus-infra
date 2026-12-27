@@ -101,7 +101,7 @@
   register: _ds_pg_plist
 
 # `launchctl bootout` is asynchronous, so bundle bootout+bootstrap and retry the
-# bootstrap until teardown has settled (same approach as roles/ollama).
+# bootstrap until teardown has settled (same approach as roles/llama-server).
 - name: Reload PostgreSQL LaunchDaemon (new plist or wrapper)
   ansible.builtin.shell: |
     launchctl bootout system/com.olympus.postgres 2>/dev/null || true

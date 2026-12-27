@@ -30,7 +30,6 @@ body:
       description: Which workflows are affected?
       options:
         - label: k3s health gate (scripts/k3s-health-gate.sh)
-        - label: k3s snapshot (scripts/k3s-snapshot.sh)
         - label: playbook / role validation (syntax check, lint)
         - label: other
 

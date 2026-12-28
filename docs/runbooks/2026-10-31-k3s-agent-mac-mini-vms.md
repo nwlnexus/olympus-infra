@@ -1,3 +1,7 @@
+---
+topic: cluster
+---
+
 # Join a Mac arm64 VM to the cluster as a k3s agent
 
 The Mac minis' VMs (mmini-01-vm, mmini-02-vm) and data-hub's (data-hub-vm, olympus-sdk#701; host label

@@ -27,13 +27,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install ansible-core and the Galaxy requirements
+      - name: Install ansible-core and the collections
         run: |
           set -euo pipefail
+          # The collections come from the `ansible` package on PyPI, not from Ansible Galaxy: a Galaxy outage
+          # must not block this check. Move the two pins together (ansible 14.5 needs ansible-core 2.21.5 or later).
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'ansible-core==2.21.5'
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'ansible-core==2.21.5' 'ansible==14.5.0'
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/venv/bin/ansible-galaxy" collection install -r requirements.yml
+          # Offline: installs nothing, and fails when requirements.yml asks for a collection or version that
+          # the package does not hold.
+          "$RUNNER_TEMP/venv/bin/ansible-galaxy" collection install --offline -r requirements.yml
 
       - name: ansible-playbook --syntax-check on every playbook
         run: |

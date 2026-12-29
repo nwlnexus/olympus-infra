@@ -22,7 +22,7 @@
          else lookup('community.general.onepassword',
                      cloudflared_cf_token_op_item,
                      field=cloudflared_cf_token_op_field,
-                     vault=cloudflared_op_vault) }}
+                     vault=cloudflared_cf_token_op_vault) }}
   no_log: true
   when: _cf_k8s_state == 'present'
 

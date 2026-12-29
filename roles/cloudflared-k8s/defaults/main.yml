@@ -14,6 +14,8 @@ cloudflared_tunnel_name: ""
 cloudflared_api_token: ""
 cloudflared_cf_token_op_item: "cloudflare-account"
 cloudflared_cf_token_op_field: "api_token"
+# The vault of the API token. By default the one of the tunnel's own item (cloudflared_op_vault below).
+cloudflared_cf_token_op_vault: "{{ cloudflared_op_vault }}"
 cloudflared_account_id: ""   # set in group_vars
 cloudflared_image: "cloudflare/cloudflared:latest"
 cloudflared_replicas: 1

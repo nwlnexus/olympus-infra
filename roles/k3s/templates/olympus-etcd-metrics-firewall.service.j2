@@ -1,7 +1,10 @@
 # Managed by Ansible (roles/k3s, tasks/etcd-metrics.yml) - do not edit by hand.
 [Unit]
 Description=Restrict the etcd metrics port to the cluster (nftables)
-Before=network-pre.target k3s.service
+# Without the default dependencies: they wait for cloud-init, which waits for the network, which waits for this unit.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=network-pre.target k3s.service shutdown.target
 Wants=network-pre.target
 
 [Service]

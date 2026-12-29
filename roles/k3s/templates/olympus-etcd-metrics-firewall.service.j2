@@ -1,7 +1,11 @@
 # Managed by Ansible (roles/k3s, tasks/etcd-metrics.yml) - do not edit by hand.
 [Unit]
 Description=Restrict the etcd metrics port to the cluster (nftables)
-Before=network-pre.target k3s.service
+# Ordered before the network, so it must not wait for sysinit.target: on Ubuntu 26.04
+# that waits for cloud-init's network stage, which waits for the network, and the boot hangs.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=network-pre.target k3s.service shutdown.target
 Wants=network-pre.target
 
 [Service]

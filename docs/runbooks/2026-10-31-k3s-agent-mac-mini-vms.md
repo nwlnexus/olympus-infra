@@ -34,6 +34,9 @@ ARC runner scale set first) are scheduled there.
 
 ## Join (owner runs it, from olympus-infra on ai-agent-host, one VM per run)
 
+The cluster token is read with the owner's own `op` sign-in, so the commands unset the 1Password
+variables of the shell.
+
 Health gate before:
 
 ```sh
@@ -43,13 +46,13 @@ scripts/k3s-health-gate.sh
 Dry run (pre-checks only, renders the role, installs nothing):
 
 ```sh
-uv tool run --from ansible-core ansible-playbook playbooks/push/join-k3s-agent.yml --limit mmini-01-vm --check --diff
+env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook playbooks/push/join-k3s-agent.yml --limit mmini-01-vm --check --diff
 ```
 
 Join (takes an etcd snapshot on the reference server, asks for a `yes`):
 
 ```sh
-uv tool run --from ansible-core ansible-playbook playbooks/push/join-k3s-agent.yml --limit mmini-01-vm
+env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook playbooks/push/join-k3s-agent.yml --limit mmini-01-vm
 ```
 
 Health gate after, with the node count raised by one in a copy of the config:

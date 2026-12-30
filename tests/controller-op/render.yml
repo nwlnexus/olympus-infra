@@ -68,6 +68,25 @@
         fail_msg: "{{ _calls }}"
         quiet: true
 
+    - name: "1: a second include keeps the token, even when op would fail now"
+      environment: "{{ _env | combine({'FAKE_OP_MODE': 'error'}) }}"
+      block:
+        - name: "1: include roles/k3s/tasks/token.yml again"
+          ansible.builtin.include_role:
+            name: k3s
+            tasks_from: token.yml
+          vars:
+            _k3s_state: present
+            k3s_ha: true
+            k3s_join_op_item: "op://Dev/test-k3s/password"
+
+    - name: "1: the token is kept and op is not called again"
+      ansible.builtin.assert:
+        that:
+          - _k3s_token == 'value-k3s'
+          - lookup('ansible.builtin.file', _log).splitlines() | length == 1
+        quiet: true
+
     # 2. ddclient Cloudflare token: one read; a variable override reads nothing.
     - name: "2: ddclient token (check mode)"
       environment: "{{ _env | combine({'FAKE_OP_VALUE': 'value-dd'}) }}"
@@ -129,6 +148,10 @@
         suffix: controller-op
       register: _tmp3
 
+    - name: "3: no token from the play before"
+      ansible.builtin.set_fact:
+        _k3s_token: ""
+
     - name: "3: k3s token read fails"
       environment: "{{ {'FAKE_OP_LOG': _tmp3.path ~ '/op-calls.log', 'FAKE_OP_MODE': 'error'} }}"
       check_mode: true
@@ -148,12 +171,40 @@
         - name: "3: the failure was caught"
           ansible.builtin.set_fact:
             _read_failed: true
+            _read_msg: "{{ ansible_failed_result.msg | default('') }}"
 
     - name: "3: the run failed and no token is set"
       ansible.builtin.assert:
         that:
           - _read_failed | bool
           - _k3s_token == ''
+          - _read_msg is search('connection refused')
+          - _read_msg is search('-u OP_SERVICE_ACCOUNT_TOKEN')
+        quiet: true
+
+    # 4. The kubeconfig export has no default vault: without one it stops before it reads the key.
+    - name: "4: export without a vault"
+      block:
+        - name: "4: include roles/k3s/tasks/kubeconfig-export.yml"
+          ansible.builtin.include_role:
+            name: k3s
+            tasks_from: kubeconfig-export.yml
+          vars:
+            k3s_kubeconfig_op_item: test-kubeconfig
+            k3s_kubeconfig_path: "{{ _tmp3.path }}/not-there"
+            ansible_become: false # the next task of the file uses become; a test never asks for root
+        - name: "4: not reached"
+          ansible.builtin.set_fact:
+            _export_msg: ""
+      rescue:
+        - name: "4: the failure was caught"
+          ansible.builtin.set_fact:
+            _export_msg: "{{ ansible_failed_result.msg | default('') }}"
+
+    - name: "4: the export stopped at the missing vault"
+      ansible.builtin.assert:
+        that: _export_msg is search('the vault has no default')
+        fail_msg: "{{ _export_msg }}"
         quiet: true
 
     - name: Remove the temporary directory
@@ -202,6 +253,15 @@
           - _play is not search('_op_env')
         quiet: true
       loop: [join-k3s-server.yml, join-k3s-agent.yml, join-naraka-agent.yml, bootstrap-host.yml]
+
+    - name: The naraka-01 join reads the token before it removes anything
+      vars:
+        _names: "{{ (lookup('ansible.builtin.file', _repo ~ '/playbooks/push/join-naraka-agent.yml') | from_yaml)[0].pre_tasks | map(attribute='name') | list }}"
+      ansible.builtin.assert:
+        that:
+          - _names.index('The k3s cluster token is there') == _names.index('Read the k3s cluster token before anything is removed') + 1
+          - _names.index('The k3s cluster token is there') < _names.index('Drain and delete all workloads from management-hub k3s cluster')
+        quiet: true
 
     # The OAuth lookups (two `op` calls each) are evaluated only when a tailscale API call follows.
     - name: Tailscale evaluates the OAuth lookups only after the drift check

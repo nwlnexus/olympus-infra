@@ -8,6 +8,8 @@
 #
 # Prerequisites (owner), the same as playbooks/push/cloudflare-r2-docs.yml:
 #   - 1Password CI/cloudflare-account field `r2_admin_api_token` (Account API Tokens > Edit is what this play uses).
+#     The token is not kept: make one that ends the next day, in a vault of your own, and add
+#     `-e cloudflare_wai_cf_token_op_vault=VAULT` to the command.
 #   - `op` on PATH, signed in as an account that can WRITE vault CI, with OP_CONNECT_HOST, OP_CONNECT_TOKEN and
 #     OP_SERVICE_ACCOUNT_TOKEN unset (the direnv service account and Connect are read-only on vault CI).
 #

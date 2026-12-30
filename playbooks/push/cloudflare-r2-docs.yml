@@ -9,6 +9,8 @@
 # Prerequisites (owner):
 #   - 1Password CI/cloudflare-account field `r2_admin_api_token`: an account-owned Cloudflare API token with
 #     Account > Workers R2 Storage > Edit and Account > Account API Tokens > Edit.
+#     The token is not kept: make one that ends the next day, in a vault of your own, and add
+#     `-e cloudflare_r2_cf_token_op_vault=VAULT` to the command.
 #   - `op` on PATH, signed in as an account that can WRITE vault CI. The direnv service account
 #     (OP_SERVICE_ACCOUNT_TOKEN) cannot write vault CI, and the Connect variables route `op` to the
 #     read-only Connect server, so unset all three and sign in personally (`op signin`) first. That is how

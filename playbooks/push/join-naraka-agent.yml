@@ -6,7 +6,8 @@
 #        kubectl get nodes  → 3 onodes with STATUS=Ready
 #   2. naraka-01 is reachable via SSH:
 #        ssh ansible@<naraka-01 ansible_host> 'hostname'
-#   3. k3s cluster token is in 1Password (the reference is k3s_join_op_item in the inventory)
+#   3. k3s cluster token is in 1Password (the reference is k3s_join_op_item in the inventory), and `op`
+#      on the controller is signed in as the owner. The play reads it before it removes anything.
 #   4. QNAP NFS /mnt/qnap-etcd-snapshots is writable (etcd snapshot precaution)
 #   5. Flux is reconciling clusters/olympus cleanly on the olympus cluster
 #
@@ -17,7 +18,9 @@
 #     (onodes already run their own 1PW Connect — no secret gap)
 #
 # Run from this repository (ansible.cfg supplies the inventory and the roles path):
-#   ansible-playbook --limit k3s_agents playbooks/push/join-naraka-agent.yml
+# with the 1Password variables of the shell unset, so that `op` uses the owner's sign-in:
+#   env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN \
+#     ansible-playbook --limit k3s_agents playbooks/push/join-naraka-agent.yml
 #
 # Dry-run (no changes):
 #   ... --check --diff
@@ -41,6 +44,23 @@
           New servers join with playbooks/push/join-k3s-server.yml.
         quiet: true
       tags: [always]
+
+    # The next steps drain and uninstall k3s here. A token that cannot be read must stop the run before that.
+    - name: Read the k3s cluster token before anything is removed
+      ansible.builtin.import_role:
+        name: k3s
+        tasks_from: token.yml
+      vars:
+        _k3s_state: present
+        k3s_agent: true
+      tags: [pre-check, drain, uninstall]
+
+    - name: The k3s cluster token is there
+      ansible.builtin.assert:
+        that: _k3s_token | default('') | length > 0
+        fail_msg: "No k3s cluster token: set k3s_join_op_item in the inventory. Nothing was changed."
+        quiet: true
+      tags: [pre-check, drain, uninstall]
 
     - name: Snapshot etcd on primary onode before join (precaution)
       ansible.builtin.command:

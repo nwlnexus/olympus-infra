@@ -65,9 +65,10 @@ k3s_join_op_item: ""
 # break-glass cluster access (olympus-sdk#413). Fleet hosts never write to 1Password
 # (olympus-sdk#1000): the host only hands its kubeconfig to the controller, which writes
 # the document with its own `op` sign-in. Owner-run: playbooks/push/export-kubeconfig.yml,
-# which sets k3s_kubeconfig_export. A plain k3s role run never exports.
+# which sets k3s_kubeconfig_export. A plain k3s role run never exports. The vault has no default:
+# the export stops when the inventory does not name one, so an admin key never lands in a wrong place.
 k3s_kubeconfig_op_item: ""
-k3s_kubeconfig_op_vault: "Dev"
+k3s_kubeconfig_op_vault: ""
 k3s_kubeconfig_export: false
 
 # --- Agent (worker) mode ---

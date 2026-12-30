@@ -68,6 +68,25 @@
         fail_msg: "{{ _calls }}"
         quiet: true
 
+    - name: "1: a second include keeps the token, even when op would fail now"
+      environment: "{{ _env | combine({'FAKE_OP_MODE': 'error'}) }}"
+      block:
+        - name: "1: include roles/k3s/tasks/token.yml again"
+          ansible.builtin.include_role:
+            name: k3s
+            tasks_from: token.yml
+          vars:
+            _k3s_state: present
+            k3s_ha: true
+            k3s_join_op_item: "op://Dev/test-k3s/password"
+
+    - name: "1: the token is kept and op is not called again"
+      ansible.builtin.assert:
+        that:
+          - _k3s_token == 'value-k3s'
+          - lookup('ansible.builtin.file', _log).splitlines() | length == 1
+        quiet: true
+
     # 2. ddclient Cloudflare token: one read; a variable override reads nothing.
     - name: "2: ddclient token (check mode)"
       environment: "{{ _env | combine({'FAKE_OP_VALUE': 'value-dd'}) }}"
@@ -128,6 +147,10 @@
         state: directory
         suffix: controller-op
       register: _tmp3
+
+    - name: "3: no token from the play before"
+      ansible.builtin.set_fact:
+        _k3s_token: ""
 
     - name: "3: k3s token read fails"
       environment: "{{ {'FAKE_OP_LOG': _tmp3.path ~ '/op-calls.log', 'FAKE_OP_MODE': 'error'} }}"

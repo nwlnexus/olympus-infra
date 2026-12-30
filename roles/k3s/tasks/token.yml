@@ -5,9 +5,11 @@
 # --check renders the config. PATH is the controller's own. The item may be in a vault that only the
 # owner can open, so run with OP_CONNECT_HOST, OP_CONNECT_TOKEN and OP_SERVICE_ACCOUNT_TOKEN unset:
 # `op` prefers them over the sign-in. Everything else a join reads works with the same sign-in.
+# A token that this run has read already is kept: a play that removes something first reads it before that.
 - name: Initialise k3s token fact (default empty)
   ansible.builtin.set_fact:
-    _k3s_token: ""
+    _k3s_token: "{{ _k3s_token | default('') }}"
+  no_log: true
 
 - name: Read k3s cluster token from 1Password (controller, once)
   ansible.builtin.command:
@@ -23,6 +25,7 @@
   failed_when: false
   check_mode: false
   when:
+    - _k3s_token | length == 0
     - _k3s_state == 'present'
     - (k3s_ha | default(false)) or (k3s_agent | default(false))
     - k3s_join_op_item | default('') != ''
@@ -32,7 +35,7 @@
   ansible.builtin.fail:
     msg: >-
       op read {{ k3s_join_op_item }} failed (rc={{ _k3s_token_raw.rc }}):
-      {{ _k3s_token_raw.stderr | default('') | trim }}.
+      {{ _k3s_token_raw.stderr | default(_k3s_token_raw.msg, true) | default('') | trim }}.
       Sign in to `op` as an account that can open this vault, and run ansible-playbook with
       `env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN`.
   when: _k3s_token_raw.rc | default(0) != 0
@@ -50,7 +53,7 @@
 - name: The k3s cluster token is not empty
   ansible.builtin.assert:
     that: _k3s_token | length > 0
-    fail_msg: "{{ k3s_join_op_item }} is empty in 1Password, or could not be read on the controller."
+    fail_msg: "{{ k3s_join_op_item }} is empty in 1Password, or was not read on the controller."
     quiet: true
   when:
     - _k3s_state == 'present'

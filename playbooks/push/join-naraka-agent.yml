@@ -7,7 +7,7 @@
 #   2. naraka-01 is reachable via SSH:
 #        ssh ansible@<naraka-01 ansible_host> 'hostname'
 #   3. k3s cluster token is in 1Password (the reference is k3s_join_op_item in the inventory), and `op`
-#      on the controller is signed in as the owner. The play reads it before it removes anything.
+#      on the controller is signed in as the owner. The play reads it once, before it removes anything.
 #   4. QNAP NFS /mnt/qnap-etcd-snapshots is writable (etcd snapshot precaution)
 #   5. Flux is reconciling clusters/olympus cleanly on the olympus cluster
 #

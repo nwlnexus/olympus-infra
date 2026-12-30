@@ -92,6 +92,8 @@ cloudflare_access_service_token_hosts:
   - iris
   # Not a host: the Olympus OS memory Gatekeeper Worker.
   - olympus-os
+  # Not a host: the agents' own account (olympus-sdk#1743), which only reaches the public address.
+  - agents
 cloudflare_access_service_token_name_prefix: "memory-"
 cloudflare_access_service_token_duration: "8760h"
 # Opt-in maintenance, by host name (see docs/runbooks/memory-access-service-tokens.md in olympus-sdk):

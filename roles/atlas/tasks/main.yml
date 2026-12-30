@@ -76,38 +76,43 @@
   ansible.builtin.set_fact:
     _atlas_needs_enrolment: "{{ atlas_state == 'present' and not (_atlas_machine_token.stat.exists | default(false)) }}"
 
-# The bootstrap key is fleet-wide: read it once, on the controller, with the owner's own `op`
-# sign-in, and only when some host in the play still needs it. PATH is the controller's own (a
-# play-level PATH for the target must not hide the controller's `op`).
-- name: The bootstrap key reference is set (inventory)
-  ansible.builtin.assert:
-    that: atlas_op_bootstrap_key_ref | default('') | length > 0
-    fail_msg: atlas_op_bootstrap_key_ref is empty; it comes from the inventory (olympus-sdk#1392).
-    quiet: true
-  when: _atlas_needs_enrolment | bool
-
-- name: Read the Hermes bootstrap key from 1Password (controller, once)
-  ansible.builtin.command:
-    argv: [op, read, "{{ atlas_op_bootstrap_key_ref }}"]
-  environment:
-    PATH: "{{ lookup('ansible.builtin.env', 'PATH') }}"
-  register: _atlas_bootstrap_key
-  delegate_to: localhost
-  become: false
+# A bootstrap key is for one host name, works once and ends after an hour (olympus-sdk#1921). The owner makes it
+# in IRIS while this waits: "Enrol a host" on the Hosts page, or "Replace machine" in the Settings of a host that
+# is there already. One question for each host that needs one; `pause` runs once for the whole play.
+- name: Ask for the bootstrap key of each host that is not enrolled (from IRIS)
+  ansible.builtin.pause:
+    prompt: >-
+      Make a key for {{ item }} in IRIS ("Enrol a host" on the Hosts page, or "Replace machine" in its Settings
+      if it is there already) and paste it here; it is not shown
+    echo: false
+  loop: >-
+    {{ ansible_play_hosts | map('extract', hostvars) | selectattr('_atlas_needs_enrolment', 'defined')
+    | selectattr('_atlas_needs_enrolment') | map(attribute='inventory_hostname') | list }}
+  register: _atlas_bootstrap_keys
   run_once: true
   no_log: true
-  changed_when: false
-  check_mode: false
-  when: >-
-    ansible_play_hosts | map('extract', hostvars) | selectattr('_atlas_needs_enrolment', 'defined')
-    | selectattr('_atlas_needs_enrolment') | list | length > 0
+  when: not ansible_check_mode
 
-- name: The bootstrap key is not empty
+- name: Take the key of this host
+  ansible.builtin.set_fact:
+    _atlas_bootstrap_key: >-
+      {{ _atlas_bootstrap_keys.results | selectattr('item', 'equalto', inventory_hostname)
+      | map(attribute='user_input') | first | default('') | trim }}
+  no_log: true
+  when:
+    - _atlas_needs_enrolment | bool
+    - not ansible_check_mode
+
+- name: There is a bootstrap key for this host
   ansible.builtin.assert:
-    that: _atlas_bootstrap_key.stdout | default('') | trim | length > 0
-    fail_msg: "{{ atlas_op_bootstrap_key_ref }} could not be read on the controller (is `op` signed in?)."
+    that: _atlas_bootstrap_key | length > 0
+    fail_msg: >-
+      No bootstrap key was given for {{ inventory_hostname }}. Run this in a terminal and paste the key when asked;
+      nothing was changed at Hermes.
     quiet: true
-  when: _atlas_needs_enrolment | bool
+  when:
+    - _atlas_needs_enrolment | bool
+    - not ansible_check_mode
 
 # `atlas service install` (root) creates the atlas user if needed, enrols by running
 # `atlas setup` as that user with the key on stdin, then writes and starts its own units
@@ -123,7 +128,7 @@
       - "-"
       - --server
       - "{{ atlas_server }}"
-    stdin: "{{ _atlas_bootstrap_key.stdout | trim }}"
+    stdin: "{{ _atlas_bootstrap_key | default('') }}"
   become: true
   no_log: true
   changed_when: true

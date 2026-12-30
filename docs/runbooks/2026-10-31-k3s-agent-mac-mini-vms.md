@@ -28,9 +28,10 @@ ARC runner scale set first) are scheduled there.
    env -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN -u OP_SERVICE_ACCOUNT_TOKEN uv tool run --from ansible-core ansible-playbook playbooks/push/bootstrap-host.yml --limit mmini-01-vm --tags baseline,tailscale,atlas --check --diff
    ```
 
-3. atlas enrols with the shared bootstrap key (`atlas_op_bootstrap_key_ref`, read on the
-   controller and passed to `atlas service install --bootstrap-key-file -` on stdin); there is no
-   per-host key. If enrolment is refused, issue one in Hermes and re-run `--tags atlas`.
+3. The run stops and asks for the bootstrap key of the VM. Make it in IRIS then: "Enrol a host" on the
+   Hosts page, or, for a VM that was rebuilt under the same name, "Replace machine" in its Settings. It is
+   for this name only, works once and ends after an hour. atlas gets it on stdin. If the enrolment is
+   refused, make a new key and re-run `--tags atlas`.
 
 ## Join (owner runs it, from olympus-infra on ai-agent-host, one VM per run)
 

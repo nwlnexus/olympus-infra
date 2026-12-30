@@ -17,7 +17,7 @@ history keeps it. A few keys took a new shape on the way into Hermes:
 | `tailscale_oauth_client_secret` (a 1Password lookup) | `tailscale_oauth_op_item` + `tailscale_oauth_op_vault`; the lookup is the tailscale role default |
 
 Role defaults hold no addresses or 1Password references either: those are inventory variables too (for example
-`atlas_op_bootstrap_key_ref`, `ddclient_cf_op_item`, `eso_connect_op_item`,
+`ddclient_cf_op_item`, `eso_connect_op_item`,
 `baseline_firewall_lan_cidr`, `data_services_tailscale_ip`). A role that needs one and finds it
 empty stops with a message.
 

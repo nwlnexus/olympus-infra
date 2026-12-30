@@ -5,11 +5,12 @@
 #   A  bootstrap-user, baseline     ansible user + sudo, SSH key, hardening,
 #                                   k8s node networking, sysctls, root LV
 #   B  tailscale                    tagged device from the OAuth client (no key expiry)
-#   C  iscsi, node-prereqs (onodes), atlas (enrols with the bootstrap key on stdin)
+#   C  iscsi, node-prereqs (onodes), atlas (asks for each host's bootstrap key, from IRIS)
 #
 # 1Password is read only on the controller, with the owner's own `op` sign-in (the ansible
-# SSH public key in phase A, the Hermes bootstrap key in phase C). The host never gets a
-# 1Password token, the `op` CLI or a token file: atlas's machine token is its only identity
+# SSH public key in phase A). In phase C run it in a terminal: it asks for the bootstrap key
+# of each host that is not enrolled (olympus-sdk#1921). The host never gets a 1Password token,
+# the `op` CLI or a token file: atlas's machine token is its only identity
 # (olympus-sdk converge spec §8.1, olympus-sdk#343).
 #
 # Hosts: agent_services (the two HW9 onodes), k3s_mac_agents (the Mac-mini arm64 VMs,

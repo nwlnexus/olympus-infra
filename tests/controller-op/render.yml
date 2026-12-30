@@ -222,24 +222,23 @@
     _ts_linux: "{{ lookup('ansible.builtin.file', _repo ~ '/roles/tailscale/tasks/linux.yml') | from_yaml }}"
     _mac_agents: "{{ lookup('ansible.builtin.file', _repo ~ '/tests/fixtures/inventory/group_vars/k3s_mac_agents.yml') | from_yaml }}"
   tasks:
-    - name: atlas reads the bootstrap key on the controller and enrols with it on stdin only
+    - name: atlas asks for a key of each host on the controller and enrols with it on stdin only
       vars:
-        _read: "{{ _atlas | selectattr('name', 'defined') | selectattr('name', 'search', 'Read the Hermes bootstrap key') | first }}"
+        _ask: "{{ _atlas | selectattr('name', 'defined') | selectattr('name', 'search', 'Ask for the bootstrap key') | first }}"
         _enrol: "{{ _atlas | selectattr('name', 'defined') | selectattr('name', 'search', 'enrol with Hermes') | first }}"
         _argv: "{{ _enrol['ansible.builtin.command'].argv }}"
       ansible.builtin.assert:
         that:
-          - _read.delegate_to == 'localhost'
-          - not _read.become
-          - _read.no_log and _read.run_once and not _read.check_mode
-          - _read['ansible.builtin.command'].argv[:2] == ['op', 'read']
+          - _ask.no_log and _ask.run_once and not _ask['ansible.builtin.pause'].echo
+          - "'inventory_hostname' in _ask.loop and 'item' in _ask['ansible.builtin.pause'].prompt"
+          - _atlas | to_json is not search('op_bootstrap_key_ref')
           - _argv[:3] == ['/usr/local/bin/atlas', 'service', 'install']
           - "'--bootstrap-key-file' in _argv and _argv[_argv.index('--bootstrap-key-file') + 1] == '-'"
           - "'--bootstrap-key' not in _argv"
-          - _argv | select('search', 'bootstrap_key\\.stdout') | list | length == 0
-          - _enrol['ansible.builtin.command'].stdin is search('_atlas_bootstrap_key.stdout')
+          - _argv | select('search', '_bootstrap_key') | list | length == 0
+          - _enrol['ansible.builtin.command'].stdin is search('_atlas_bootstrap_key')
           - _enrol.no_log
-          - _atlas | selectattr('ansible.builtin.slurp', 'defined') | list | length == 0
+          - _atlas | to_json is not search('ansible.builtin.slurp')
         quiet: true
 
     - name: The join plays read no token on the host

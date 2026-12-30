@@ -16,7 +16,7 @@
 #     `-e cloudflare_access_cf_token_op_vault=VAULT` to the command.
 #     Only your own `op` sign-in sees that vault, so unset the three OP_* variables for such a run.
 #   - `op` on the controller's PATH with the controller's own 1Password tokens (on ai-agent-host: the repository's
-#     direnv .envrc; keep every OP_* variable, never strip them). The role reads the API token through them and
+#     direnv .envrc; keep every OP_* variable there, but for a token of the day, see above). The role reads the API token through them and
 #     writes service tokens to vault Dev with the service account (cloudflare_access_op_cmd). No host is involved.
 #   - Ansible from uvx on ai-agent-host: `uvx --from ansible-core ansible-playbook ...` (the collections in
 #     requirements.yml installed with `uvx --from ansible-core ansible-galaxy collection install -r requirements.yml`).
